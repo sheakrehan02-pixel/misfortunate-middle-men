@@ -1,0 +1,77 @@
+/*
+  Design tokens for the House.
+  Everything the illustration and the interface draw with comes from here,
+  so the whole plate can be re-inked (see the night theme) in one place.
+*/
+
+:root {
+  /* Paper & ink */
+  --paper: #efe6d2;
+  --paper-shade: #e2d5b8;
+  --cream: #f8f1df;
+  --ink: #1f1a17;
+  --ink-soft: #4d423b;
+
+  /* The print colours */
+  --brick: #c44a2f;
+  --brick-deep: #8f3021;
+  --mustard: #e3a92b;
+  --mustard-deep: #b47c15;
+  --green: #2f5b4d;
+  --green-deep: #21443a;
+  --sage: #93b39c;
+  --blue: #2b447b;
+  --blue-deep: #1a2a52;
+  --powder: #a9c4cf;
+  --pink: #edb6a5;
+  --pink-deep: #d98873;
+  --verdigris: #72a898;
+  --wood: #b57440;
+  --wood-deep: #7b4826;
+  --stone: #c6baa2;
+  --stone-deep: #9c907a;
+  --slate: #3b464f;
+
+  /* Things that change with the time of day */
+  --sky: var(--paper);
+  --sky-ink: var(--ink);
+  --sky-line: var(--ink);
+  --cloud: var(--cream);
+  --glass: #bcd6d4;
+  --backing: var(--cream);
+  --soil: #5c3f30;
+  --soil-deep: #432c20;
+  --soil-fleck: #7d5a45;
+  --grass: #5f8c57;
+  --day: 1;
+
+  /* Type */
+  --serif: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
+  --type: 'Courier Prime', 'Courier New', monospace;
+  --hand: 'Reenie Beanie', 'Bradley Hand', cursive;
+
+  /* Motion */
+  --ease: cubic-bezier(0.66, 0.02, 0.18, 1);
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --travel: 1150ms;
+}
+
+:root[data-night='true'] {
+  --sky: #1a2642;
+  --sky-ink: #efe6d2;
+  --sky-line: #8d9dc2;
+  --cloud: #25355b;
+  --glass: #20305a;
+  --backing: #232c48;
+  --soil: #3b2a21;
+  --soil-deep: #291b14;
+  --soil-fleck: #58402f;
+  --grass: #2f5844;
+  --day: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --travel: 1ms;
+  }
+}

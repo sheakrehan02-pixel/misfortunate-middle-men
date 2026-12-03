@@ -1,0 +1,514 @@
+/* ------------------------------------------------------------------
+   The stage and its camera
+   ------------------------------------------------------------------ */
+
+.stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+.camera {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  transition: transform var(--travel) var(--ease);
+}
+
+.camera[data-still='true'] {
+  transition: none;
+}
+
+.scene {
+  display: block;
+  overflow: visible;
+  user-select: none;
+  -webkit-user-select: none;
+  animation: arrive 1300ms var(--ease-out) both;
+}
+
+.scene path,
+.scene line {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.scene text {
+  pointer-events: none;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+
+.parallax {
+  transition: transform 600ms var(--ease-out);
+}
+
+/* ------------------------------------------------------------------
+   Rooms: lit, softened, or dimmed
+   ------------------------------------------------------------------ */
+
+.room {
+  transition: opacity 550ms ease;
+}
+
+.room.is-soft {
+  opacity: 0.5;
+}
+
+.room.is-dim {
+  opacity: 0.16;
+}
+
+.room.is-peek {
+  opacity: 0.72;
+}
+
+.hit path {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 2.4;
+  stroke-dasharray: 7 6;
+  pointer-events: all;
+  cursor: pointer;
+  transition: stroke 200ms ease;
+}
+
+.hit:focus {
+  outline: none;
+}
+
+.hit:focus-visible path {
+  stroke: var(--ink);
+}
+
+.hit[data-here='true'] path {
+  pointer-events: none;
+}
+
+/* Figure numbers */
+
+.disc {
+  pointer-events: none;
+  transition: opacity 400ms ease;
+}
+
+.disc line {
+  stroke: var(--sky-line);
+  stroke-width: 1.2;
+}
+
+.disc__dot {
+  fill: var(--sky-line);
+}
+
+.disc__face {
+  fill: var(--cream);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  transition: fill 220ms ease;
+}
+
+.disc text {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 16px;
+  font-weight: 500;
+  text-anchor: middle;
+  fill: var(--ink);
+  transition: fill 220ms ease;
+}
+
+.disc.is-lit .disc__face {
+  fill: var(--brick);
+}
+
+.disc.is-lit text {
+  fill: var(--cream);
+}
+
+.scene[data-view='room'] .disc {
+  opacity: 0;
+}
+
+/* Lettered callouts inside a room */
+
+.hotspot {
+  cursor: pointer;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hotspot-in 520ms var(--ease-out) backwards;
+}
+
+.hotspot:focus {
+  outline: none;
+}
+
+.hotspot__face {
+  fill: var(--cream);
+  stroke: var(--ink);
+  stroke-width: 1.3;
+  transition: fill 180ms ease;
+}
+
+.hotspot__pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--cream);
+  stroke-width: 1.4;
+  opacity: 0;
+}
+
+.hotspot text {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 11.5px;
+  font-weight: 500;
+  text-anchor: middle;
+  fill: var(--ink);
+  transition: fill 180ms ease;
+}
+
+.hotspot.is-on .hotspot__face,
+.hotspot:focus-visible .hotspot__face {
+  fill: var(--brick);
+}
+
+.hotspot.is-on text,
+.hotspot:focus-visible text {
+  fill: var(--cream);
+}
+
+.hotspot.is-on .hotspot__pulse {
+  animation: pulse 1500ms ease-out infinite;
+}
+
+@keyframes hotspot-in {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+}
+
+@keyframes pulse {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+}
+
+/* ------------------------------------------------------------------
+   Time of day
+   ------------------------------------------------------------------ */
+
+.celestial {
+  cursor: pointer;
+}
+
+.celestial:focus {
+  outline: none;
+}
+
+.sun,
+.moon {
+  transition: transform 1000ms var(--ease), opacity 600ms ease;
+}
+
+.celestial:hover .sun,
+.celestial:focus-visible .sun {
+  transform: translateY(7px);
+}
+
+.celestial:hover .moon,
+.celestial:focus-visible .moon {
+  transform: translateY(-5px);
+}
+
+.moon {
+  opacity: 0;
+  transform: translateY(50px);
+}
+
+:root[data-night='true'] .sun {
+  opacity: 0;
+  transform: translateY(70px);
+}
+
+:root[data-night='true'] .moon {
+  opacity: 1;
+  transform: none;
+}
+
+.stars {
+  opacity: 0;
+  transition: opacity 1000ms ease, transform 600ms var(--ease-out);
+}
+
+:root[data-night='true'] .stars {
+  opacity: 1;
+}
+
+.star--twinkle {
+  animation: twinkle 3.4s ease-in-out infinite alternate;
+}
+
+@keyframes twinkle {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.25;
+  }
+}
+
+/* ------------------------------------------------------------------
+   The small lives of objects
+   ------------------------------------------------------------------ */
+
+.toy {
+  cursor: pointer;
+}
+
+.toy:focus {
+  outline: none;
+}
+
+.lamp-glow {
+  transition: opacity 160ms ease;
+}
+
+.gear {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spin 15s linear infinite;
+}
+
+.gear--fast {
+  animation-duration: 9s;
+  animation-direction: reverse;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.pendulum {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: swing 1s ease-in-out infinite alternate;
+}
+
+@keyframes swing {
+  from {
+    transform: rotate(6deg);
+  }
+  to {
+    transform: rotate(-6deg);
+  }
+}
+
+.drip {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: drip 3.6s cubic-bezier(0.55, 0, 1, 0.5) infinite;
+}
+
+@keyframes drip {
+  0%,
+  28% {
+    transform: translateY(0) scale(0.3);
+    opacity: 0;
+  }
+  40% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+  86% {
+    transform: translateY(220px) scale(1);
+    opacity: 1;
+  }
+  88%,
+  100% {
+    transform: translateY(220px) scale(1);
+    opacity: 0;
+  }
+}
+
+.ember {
+  animation: ember 1.8s steps(3) infinite alternate;
+}
+
+@keyframes ember {
+  to {
+    opacity: 0.5;
+  }
+}
+
+.bulb--flicker .bulb__halo {
+  animation: flicker 6s steps(1) infinite;
+}
+
+@keyframes flicker {
+  0%,
+  46%,
+  49%,
+  54%,
+  100% {
+    opacity: 0.3;
+  }
+  47%,
+  52% {
+    opacity: 0.04;
+  }
+}
+
+.horn-notes {
+  animation: notes 2.4s steps(1) infinite;
+}
+
+@keyframes notes {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.smoke__puff {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: puff 7s linear infinite;
+}
+
+@keyframes puff {
+  0% {
+    transform: translate(0, 6px) scale(0.4);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translate(38px, -96px) scale(2.4);
+    opacity: 0;
+  }
+}
+
+.rain line {
+  stroke-dasharray: 5 6;
+  animation: rain 700ms linear infinite;
+}
+
+@keyframes rain {
+  to {
+    stroke-dashoffset: -11;
+  }
+}
+
+.vane {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 900ms var(--ease);
+  pointer-events: bounding-box;
+}
+
+.vane:hover {
+  transform: scaleX(-1);
+}
+
+.sign {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+}
+
+.sign:hover {
+  animation: sign-swing 1.6s ease-in-out;
+}
+
+@keyframes sign-swing {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  22% {
+    transform: rotate(8deg);
+  }
+  50% {
+    transform: rotate(-6deg);
+  }
+  76% {
+    transform: rotate(3deg);
+  }
+}
+
+.cat__tail {
+  transform-box: fill-box;
+  transform-origin: 100% 100%;
+  animation: tail 6s ease-in-out infinite;
+}
+
+@keyframes tail {
+  0%,
+  68%,
+  100% {
+    transform: rotate(0);
+  }
+  76% {
+    transform: rotate(-18deg);
+  }
+  86% {
+    transform: rotate(9deg);
+  }
+}
+
+.mole {
+  animation: mole 11s ease-in-out infinite;
+}
+
+@keyframes mole {
+  0%,
+  58%,
+  100% {
+    transform: translateY(16px);
+  }
+  66%,
+  88% {
+    transform: translateY(0);
+  }
+}
+
+.courier {
+  cursor: pointer;
+  transition: transform 1500ms var(--ease), opacity 700ms ease 500ms;
+}
+
+.courier:focus {
+  outline: none;
+}
+
+.courier.is-away {
+  transform: translate(-190px, -170px);
+  opacity: 0;
+}
+
+.capsule {
+  opacity: 0;
+}

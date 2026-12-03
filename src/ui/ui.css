@@ -1,0 +1,885 @@
+/* ==================================================================
+   Interface around the plate.
+   Layout is switched by [data-layout] (set from the same measurements
+   the camera uses) rather than by media queries, so the two can never
+   disagree about where the house is.
+   ================================================================== */
+
+.app {
+  position: fixed;
+  inset: 0;
+}
+
+.mark {
+  display: block;
+  flex: none;
+}
+
+/* ------------------------------------------------------------------
+   The title page
+   ------------------------------------------------------------------ */
+
+.front {
+  position: fixed;
+  z-index: 10;
+  inset: 0 auto 0 0;
+  width: var(--col);
+  padding: clamp(22px, 4.4vh, 46px) 0 clamp(18px, 3.4vh, 38px) clamp(26px, 3.4vw, 58px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  color: var(--sky-ink);
+  pointer-events: none;
+  transition:
+    transform 900ms var(--ease),
+    opacity 450ms ease,
+    visibility 0s;
+}
+
+.front a {
+  pointer-events: auto;
+}
+
+.app[data-view='room'] .front {
+  transform: translateX(-7%);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    transform 900ms var(--ease),
+    opacity 450ms ease,
+    visibility 0s 500ms;
+}
+
+.front__head > *,
+.contents {
+  animation: rise 900ms var(--ease-out) backwards;
+}
+
+.front__head > :nth-child(2) {
+  animation-delay: 90ms;
+}
+
+.front__head > :nth-child(3) {
+  animation-delay: 220ms;
+}
+
+.contents {
+  animation-delay: 360ms;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+.kicker {
+  margin: 0 0 clamp(12px, 3.2vh, 34px);
+  display: flex;
+  align-items: center;
+  gap: 0.9em;
+  font-family: var(--type);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.kicker::before {
+  content: '';
+  width: 30px;
+  height: 1.5px;
+  background: currentColor;
+}
+
+.title {
+  margin: 0;
+  font-size: min(5.75vw, 13.2vh, 106px);
+  font-weight: 620;
+  line-height: 0.83;
+  letter-spacing: -0.045em;
+  font-variation-settings: 'opsz' 144, 'SOFT' 0, 'WONK' 1;
+}
+
+.title__line {
+  display: block;
+  white-space: nowrap;
+}
+
+.title__line--b {
+  padding-left: 0.92em;
+  font-style: italic;
+  font-weight: 300;
+  letter-spacing: -0.035em;
+  font-variation-settings: 'opsz' 144, 'SOFT' 100, 'WONK' 1;
+}
+
+.title__line--c {
+  padding-left: 0.3em;
+}
+
+/* The last letter of "Misfortunate" has come off its nail. */
+.slip {
+  display: inline-block;
+  margin-left: 0.035em;
+  transform-origin: 18% 12%;
+  transform: translate(0.02em, 0.09em) rotate(19deg);
+}
+
+.title:hover .slip {
+  animation: slip 1.8s ease-in-out;
+}
+
+@keyframes slip {
+  0%,
+  100% {
+    transform: translate(0.02em, 0.09em) rotate(19deg);
+  }
+  20% {
+    transform: translate(0.02em, 0.09em) rotate(34deg);
+  }
+  45% {
+    transform: translate(0.02em, 0.09em) rotate(9deg);
+  }
+  70% {
+    transform: translate(0.02em, 0.09em) rotate(25deg);
+  }
+}
+
+.title__tag {
+  display: inline-block;
+  margin-left: 0.32em;
+  transform: translateY(-0.5em) rotate(-5deg);
+  font-family: var(--hand);
+  font-size: 0.4em;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--brick);
+}
+
+.standfirst {
+  max-width: 27ch;
+  margin: clamp(12px, 3vh, 30px) 0 0;
+  font-size: clamp(15px, 1.32vw, 20px);
+  font-style: italic;
+  line-height: 1.34;
+  font-variation-settings: 'opsz' 24, 'SOFT' 60, 'WONK' 0;
+}
+
+.standfirst b {
+  font-style: normal;
+  font-weight: 600;
+}
+
+/* Contents list */
+
+.contents {
+  width: min(100%, 420px);
+}
+
+.contents__head {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding-bottom: 8px;
+  border-bottom: 1.5px solid currentColor;
+  font-family: var(--type);
+  font-size: 10.5px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.contents ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contents a {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  column-gap: 0.6em;
+  padding: clamp(4px, 0.95vh, 9px) 0 clamp(5px, 1vh, 9px);
+  border-bottom: 1px dashed color-mix(in srgb, currentColor 38%, transparent);
+  transition: padding 320ms var(--ease-out);
+}
+
+.contents a:focus-visible {
+  outline-offset: 0;
+}
+
+.contents__name {
+  font-size: clamp(17px, 1.52vw, 23px);
+  font-weight: 520;
+  letter-spacing: -0.015em;
+  font-variation-settings: 'opsz' 48, 'SOFT' 20, 'WONK' 1;
+}
+
+.contents__dots {
+  height: 0.9em;
+  min-width: 14px;
+  border-bottom: 1.5px dotted currentColor;
+  opacity: 0.45;
+  transform: translateY(-0.28em);
+}
+
+.contents__n {
+  font-size: clamp(17px, 1.52vw, 23px);
+  font-style: italic;
+  font-weight: 400;
+  min-width: 0.7em;
+  text-align: right;
+}
+
+.contents__what {
+  grid-column: 1 / -1;
+  font-family: var(--type);
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  opacity: 0.74;
+}
+
+.contents a:hover,
+.contents a[data-lit='true'] {
+  padding-left: 12px;
+}
+
+.contents a:hover .contents__n,
+.contents a[data-lit='true'] .contents__n {
+  color: var(--brick);
+}
+
+.margin-note {
+  margin: clamp(6px, 1.6vh, 16px) 0 0 1.4em;
+  transform: rotate(-2.5deg);
+  transform-origin: left center;
+  font-family: var(--hand);
+  font-size: clamp(20px, 1.75vw, 26px);
+  line-height: 1;
+  color: var(--brick);
+}
+
+.margin-note span {
+  display: inline-block;
+  transform: translateY(-0.06em) rotate(-8deg);
+}
+
+:root[data-night='true'] .margin-note,
+:root[data-night='true'] .title__tag,
+:root[data-night='true'] .contents a:hover .contents__n,
+:root[data-night='true'] .contents a[data-lit='true'] .contents__n {
+  color: var(--mustard);
+}
+
+.colophon {
+  position: fixed;
+  top: clamp(22px, 4.4vh, 46px);
+  right: clamp(20px, 2.6vw, 44px);
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  font-family: var(--type);
+  font-size: 10.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.colophon span + span {
+  letter-spacing: 0.08em;
+  text-transform: none;
+  opacity: 0.8;
+}
+
+/* ------------------------------------------------------------------
+   Inside a room: wordmark and dial
+   ------------------------------------------------------------------ */
+
+.wordmark,
+.dial {
+  position: fixed;
+  z-index: 20;
+  left: clamp(16px, 2.6vw, 40px);
+  color: var(--sky-ink);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 400ms ease,
+    transform 700ms var(--ease),
+    visibility 0s 400ms;
+}
+
+/* Both are paper labels, so they stay legible wherever the camera is. */
+.wordmark,
+.dial {
+  border: 1.5px solid var(--ink);
+  background: var(--cream);
+  color: var(--ink);
+}
+
+.wordmark {
+  top: clamp(14px, 2.8vh, 30px);
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 9px 18px 9px 13px;
+  transform: translateY(-14px) rotate(-1deg);
+}
+
+.dial {
+  bottom: clamp(16px, 3.2vh, 34px);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 16px 6px 7px;
+  transform: translateY(14px) rotate(0.6deg);
+}
+
+.app[data-view='room'] .wordmark,
+.app[data-view='room'] .dial {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 500ms ease 450ms,
+    transform 800ms var(--ease) 350ms,
+    visibility 0s;
+}
+
+.app[data-view='room'] .wordmark {
+  transform: rotate(-1deg);
+}
+
+.app[data-view='room'] .dial {
+  transform: rotate(0.6deg);
+}
+
+.wordmark__name {
+  display: block;
+  font-size: 19px;
+  font-weight: 620;
+  line-height: 1;
+  letter-spacing: -0.025em;
+  font-variation-settings: 'opsz' 48, 'SOFT' 0, 'WONK' 1;
+}
+
+.wordmark__back {
+  display: block;
+  margin-top: 6px;
+  font-family: var(--type);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.72;
+  transition: opacity 200ms ease, transform 300ms var(--ease-out);
+}
+
+.wordmark:hover .wordmark__back {
+  opacity: 1;
+  transform: translateX(-4px);
+}
+
+.dial ol {
+  display: flex;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dial a {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-size: 17px;
+  font-style: italic;
+  line-height: 1;
+  transition:
+    background-color 200ms ease,
+    color 200ms ease,
+    transform 300ms var(--ease-out);
+}
+
+.dial a:hover {
+  transform: translateY(-3px);
+}
+
+.dial a[aria-current='page'] {
+  background: var(--brick);
+  border-color: var(--ink);
+  color: var(--cream);
+}
+
+.dial__label {
+  font-family: var(--type);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+/* ------------------------------------------------------------------
+   The placard
+   ------------------------------------------------------------------ */
+
+.placard {
+  position: fixed;
+  z-index: 20;
+  inset: 0 0 0 auto;
+  width: calc(var(--panel) + 60px);
+  padding: 26px 44px 34px 6px;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  transform: translateX(105%) rotate(4deg);
+  transition: transform 800ms var(--ease);
+}
+
+.placard[data-open='true'] {
+  transform: none;
+  transition: transform 1000ms var(--ease) 260ms;
+}
+
+.placard__paper {
+  position: relative;
+  width: 100%;
+  max-height: 100%;
+  display: flex;
+  transform: rotate(-0.8deg);
+  pointer-events: auto;
+}
+
+/* A hatched shadow, like the ones in the drawing. */
+.placard__paper::before {
+  content: '';
+  position: absolute;
+  inset: 12px -11px -11px 12px;
+  background: repeating-linear-gradient(-45deg, var(--sky-line) 0 1.3px, transparent 1.3px 5.5px);
+  opacity: 0.85;
+}
+
+/* A brass pin. */
+.placard__paper::after {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--mustard);
+  box-shadow: inset -2px -2px 0 var(--mustard-deep);
+}
+
+.placard__sheet {
+  position: relative;
+  width: 100%;
+  overflow: hidden auto;
+  padding: 30px 30px 22px;
+  border: 1.6px solid var(--ink);
+  background: var(--cream);
+  color: var(--ink);
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-soft) transparent;
+  animation: turn 700ms var(--ease-out) backwards;
+}
+
+@keyframes turn {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+.placard__numeral {
+  position: absolute;
+  top: 2px;
+  right: 22px;
+  font-size: 118px;
+  font-style: italic;
+  font-weight: 300;
+  line-height: 1;
+  color: var(--brick);
+  font-variation-settings: 'opsz' 144, 'SOFT' 100, 'WONK' 1;
+  pointer-events: none;
+}
+
+.placard__fig {
+  max-width: calc(100% - 84px);
+  margin: 0 0 16px;
+  font-family: var(--type);
+  font-size: 10.5px;
+  line-height: 1.5;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.placard__name {
+  max-width: calc(100% - 70px);
+  margin: 0;
+  font-size: clamp(34px, 3.1vw, 46px);
+  font-weight: 620;
+  line-height: 0.92;
+  letter-spacing: -0.035em;
+  font-variation-settings: 'opsz' 144, 'SOFT' 0, 'WONK' 1;
+}
+
+.placard__motto {
+  margin: 14px 0 0;
+  font-size: 18px;
+  font-style: italic;
+  line-height: 1.25;
+  font-variation-settings: 'opsz' 30, 'SOFT' 80, 'WONK' 1;
+}
+
+.placard__blurb {
+  margin: 14px 0 0;
+  padding-top: 14px;
+  border-top: 1.5px solid var(--ink);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+.placard__label {
+  margin: 20px 0 2px;
+  font-family: var(--type);
+  font-size: 10.5px;
+  font-weight: 400;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.features {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feature {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  column-gap: 10px;
+  align-items: baseline;
+  width: 100%;
+  padding: 8px 0 7px;
+  border-bottom: 1px dashed color-mix(in srgb, var(--ink) 40%, transparent);
+}
+
+.feature:focus-visible {
+  outline-offset: 1px;
+}
+
+.feature__letter {
+  grid-row: 1 / 3;
+  align-self: start;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1.4px solid var(--ink);
+  border-radius: 50%;
+  font-size: 14px;
+  font-style: italic;
+  line-height: 1;
+  padding-bottom: 2px;
+  transition:
+    background-color 180ms ease,
+    color 180ms ease;
+}
+
+.feature__object {
+  font-size: 17px;
+  font-weight: 540;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  font-variation-settings: 'opsz' 36, 'SOFT' 20, 'WONK' 1;
+}
+
+.feature__role {
+  grid-column: 2;
+  margin-top: 3px;
+  font-family: var(--type);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--brick-deep);
+}
+
+/* Notes open like a drawer: animate the row from 0fr to 1fr. */
+.feature__note {
+  grid-column: 2;
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 380ms var(--ease-out);
+}
+
+.feature__note > span {
+  overflow: hidden;
+  font-size: 14px;
+  font-style: italic;
+  line-height: 1.4;
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+
+.feature[data-on='true'] .feature__note {
+  grid-template-rows: 1fr;
+}
+
+.feature[data-on='true'] .feature__note > span {
+  padding-top: 6px;
+  opacity: 1;
+}
+
+.feature[data-on='true'] .feature__letter {
+  background: var(--brick);
+  color: var(--cream);
+}
+
+.stamp {
+  width: max-content;
+  margin: 20px 0 0 auto;
+  padding: 6px 12px 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  transform: rotate(-5deg);
+  border: 2px solid var(--brick);
+  outline: 1px solid var(--brick);
+  outline-offset: 2px;
+  color: var(--brick);
+  font-family: var(--type);
+  text-transform: uppercase;
+  opacity: 0.86;
+}
+
+.stamp b {
+  font-size: 15px;
+  letter-spacing: 0.22em;
+}
+
+.stamp span {
+  font-size: 9px;
+  letter-spacing: 0.16em;
+}
+
+.placard__nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1.5px solid var(--ink);
+}
+
+.placard__nav a {
+  font-size: 15px;
+  font-style: italic;
+  line-height: 1.2;
+  transition: color 180ms ease;
+}
+
+.placard__nav a:last-child {
+  text-align: right;
+}
+
+.placard__nav a:hover {
+  color: var(--brick);
+}
+
+.placard__nav small {
+  display: block;
+  margin-bottom: 3px;
+  font-family: var(--type);
+  font-size: 9.5px;
+  font-style: normal;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+/* ------------------------------------------------------------------
+   Cursor tag
+   ------------------------------------------------------------------ */
+
+.cursor-tag {
+  position: fixed;
+  z-index: 60;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.cursor-tag[data-show='true'] {
+  opacity: 1;
+}
+
+.cursor-tag__label {
+  position: absolute;
+  left: 18px;
+  top: 20px;
+  padding: 5px 12px 7px 24px;
+  transform: rotate(-2deg);
+  border: 1.4px solid var(--ink);
+  background: var(--cream);
+  color: var(--ink);
+  font-size: 16px;
+  font-style: italic;
+  line-height: 1.1;
+  white-space: nowrap;
+  font-variation-settings: 'opsz' 30, 'SOFT' 60, 'WONK' 1;
+}
+
+/* The hole for the string. */
+.cursor-tag__label::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin-top: -4px;
+  border: 1.3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--sky);
+}
+
+.cursor-tag[data-flip='true'] .cursor-tag__label {
+  left: auto;
+  right: 18px;
+}
+
+@media (hover: none) {
+  .cursor-tag {
+    display: none;
+  }
+}
+
+/* ==================================================================
+   Tall layout (phones, portrait tablets, narrow windows)
+   ================================================================== */
+
+.app[data-layout='tall'] .front {
+  width: 100%;
+  padding: 18px 18px 12px;
+}
+
+.app[data-layout='tall'] .kicker {
+  margin-bottom: 12px;
+  font-size: 10px;
+}
+
+.app[data-layout='tall'] .title {
+  font-size: min(12.5vw, 64px);
+  line-height: 0.86;
+}
+
+.app[data-layout='tall'] .title__line--b,
+.app[data-layout='tall'] .title__line--c {
+  display: inline;
+  padding-left: 0;
+}
+
+.app[data-layout='tall'] .title__line--c {
+  padding-left: 0.2em;
+}
+
+.app[data-layout='tall'] .standfirst {
+  max-width: 34ch;
+  margin-top: 12px;
+  font-size: 15px;
+}
+
+.app[data-layout='tall'] .colophon,
+.app[data-layout='tall'] .contents__head,
+.app[data-layout='tall'] .contents__dots,
+.app[data-layout='tall'] .contents__what {
+  display: none;
+}
+
+.app[data-layout='tall'] .margin-note {
+  margin: 0 0 6px 18px;
+  font-size: 21px;
+}
+
+.app[data-layout='tall'] .contents {
+  display: flex;
+  flex-direction: column-reverse;
+  width: auto;
+  margin: 0 -18px;
+}
+
+.app[data-layout='tall'] .contents ol {
+  display: flex;
+  gap: 8px;
+  padding: 4px 18px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  pointer-events: auto;
+}
+
+.app[data-layout='tall'] .contents ol::-webkit-scrollbar {
+  display: none;
+}
+
+.app[data-layout='tall'] .contents li {
+  flex: none;
+}
+
+.app[data-layout='tall'] .contents a {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: baseline;
+  gap: 8px;
+  padding: 9px 14px 10px;
+  border: 1.5px solid currentColor;
+  background: var(--sky);
+}
+
+.app[data-layout='tall'] .contents__name,
+.app[data-layout='tall'] .contents__n {
+  font-size: 17px;
+}
+
+.app[data-layout='tall'] .dial {
+  display: none;
+}
+
+.app[data-layout='tall'] .wordmark__name {
+  font-size: 17px;
+}
+
+.app[data-layout='tall'] .placard {
+  inset: auto 0 0 0;
+  width: 100%;
+  height: 56vh;
+  padding: 0 14px 14px 8px;
+  align-items: flex-end;
+  transform: translateY(106%);
+}
+
+.app[data-layout='tall'] .placard[data-open='true'] {
+  transform: none;
+}
+
+.app[data-layout='tall'] .placard__paper {
+  transform: none;
+}
+
+.app[data-layout='tall'] .placard__sheet {
+  padding: 24px 22px 18px;
+}
+
+.app[data-layout='tall'] .placard__numeral {
+  font-size: 92px;
+}

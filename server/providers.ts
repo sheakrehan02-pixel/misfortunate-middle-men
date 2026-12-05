@@ -1,0 +1,177 @@
+/*
+  The free AI engines, tried in order:
+    1. Gemini (Google AI Studio free tier): strongest, large context
+    2. a lighter Gemini model (separate free quota)
+    3. Groq (free tier): fast backup with a small daily token budget,
+       so it gets a compact prompt
+
+  Falls through to the next engine on rate limits (429), server errors or
+  timeouts, but only before any text has been streamed.
+*/
+
+import type { ChatMessage } from '../shared/types';
+
+export interface Engine {
+  name: string;
+  /** Use the compact prompt (small token budget). */
+  compact: boolean;
+  stream: (system: string, messages: ChatMessage[], signal: AbortSignal) => Promise<AsyncIterable<string>>;
+}
+
+class SkipError extends Error {}
+
+async function* sse(res: Response): AsyncIterable<string> {
+  const reader = res.body!.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim();
+      buf = buf.slice(i + 1);
+      if (line.startsWith('data:')) yield line.slice(5).trim();
+    }
+  }
+}
+
+async function check(res: Response, who: string) {
+  if (res.ok) return;
+  const body = (await res.text().catch(() => '')).slice(0, 300);
+  if (res.status === 429 || res.status >= 500 || res.status === 404) throw new SkipError(`${who} ${res.status}: ${body}`);
+  throw new Error(`${who} ${res.status}: ${body}`);
+}
+
+function gemini(model: string, key: string): Engine {
+  return {
+    name: `gemini:${model}`,
+    compact: false,
+    async stream(system, messages, signal) {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
+        method: 'POST',
+        signal,
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+          generationConfig: { temperature: 0.7, maxOutputTokens: 2048 },
+        }),
+      });
+      await check(res, 'Gemini');
+      return (async function* () {
+        for await (const data of sse(res)) {
+          try {
+            const json = JSON.parse(data);
+            for (const part of json.candidates?.[0]?.content?.parts ?? []) {
+              if (part.text && !part.thought) yield part.text as string;
+            }
+          } catch {
+            /* keep-alive or partial line */
+          }
+        }
+      })();
+    },
+  };
+}
+
+function groq(model: string, key: string): Engine {
+  return {
+    name: `groq:${model}`,
+    compact: true,
+    async stream(system, messages, signal) {
+      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        signal,
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+        body: JSON.stringify({
+          model,
+          stream: true,
+          temperature: 0.7,
+          max_completion_tokens: 1500,
+          messages: [{ role: 'system', content: system }, ...messages.slice(-6)],
+        }),
+      });
+      await check(res, 'Groq');
+      return (async function* () {
+        for await (const data of sse(res)) {
+          if (data === '[DONE]') return;
+          try {
+            const text = JSON.parse(data).choices?.[0]?.delta?.content;
+            if (text) yield text as string;
+          } catch {
+            /* ignore */
+          }
+        }
+      })();
+    },
+  };
+}
+
+/** Local-only fake engine so the plumbing can be tested without keys. */
+function mock(): Engine {
+  return {
+    name: 'mock',
+    compact: false,
+    async stream(system, messages) {
+      const asker = /## (.+) \(THE ASKER\)/.exec(system)?.[1] ?? 'you';
+      const n = /n=(\d+)/.exec(system)?.[1];
+      const task = /# TASK FOR THIS MESSAGE\n([^\n]+)/.exec(system)?.[1] ?? '';
+      const text = `**[mock engine: no AI key configured]**\n\nHi ${asker}, the request reached the server with your full context.\n\n- Last message: “${messages.at(-1)?.content.slice(0, 120)}”\n- Task: ${task.slice(0, 90)}…\n- Pattern dataset: ${n ? `${n} profiles loaded` : 'not loaded'}\n\nAdd \`GEMINI_API_KEY\` to get real answers.`;
+      return (async function* () {
+        for (const word of text.split(/(?<=\s)/)) {
+          await new Promise((r) => setTimeout(r, 8));
+          yield word;
+        }
+      })();
+    },
+  };
+}
+
+export function engines(env: Record<string, string | undefined>): Engine[] {
+  if (env.AI_PROVIDER === 'mock') return [mock()];
+  const list: Engine[] = [];
+  if (env.GEMINI_API_KEY) {
+    list.push(gemini(env.GEMINI_MODEL || 'gemini-flash-latest', env.GEMINI_API_KEY));
+    list.push(gemini(env.GEMINI_FALLBACK_MODEL || 'gemini-flash-lite-latest', env.GEMINI_API_KEY));
+  }
+  if (env.GROQ_API_KEY) list.push(groq(env.GROQ_MODEL || 'openai/gpt-oss-120b', env.GROQ_API_KEY));
+  return list;
+}
+
+/**
+ * Try each engine until one starts streaming. Returns the engine used and
+ * an iterator that already has its first chunk ready (so failures that
+ * happen before any output can still fall through).
+ */
+export async function startStream(
+  list: Engine[],
+  buildSystem: (compact: boolean) => string,
+  messages: ChatMessage[],
+  signal: AbortSignal,
+): Promise<{ engine: Engine; chunks: AsyncIterable<string> }> {
+  const errors: string[] = [];
+  for (const engine of list) {
+    try {
+      const it = (await engine.stream(buildSystem(engine.compact), messages, signal))[Symbol.asyncIterator]();
+      const first = await it.next();
+      if (first.done) throw new SkipError(`${engine.name} returned nothing`);
+      return {
+        engine,
+        chunks: (async function* () {
+          yield first.value;
+          for (;;) {
+            const next = await it.next();
+            if (next.done) return;
+            yield next.value;
+          }
+        })(),
+      };
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : String(err));
+      if (signal.aborted) break; // otherwise fall through to the next engine
+    }
+  }
+  throw new Error(errors.join(' | ') || 'No AI engine configured');
+}

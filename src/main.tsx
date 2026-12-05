@@ -10,9 +10,12 @@ import '@fontsource/reenie-beanie/400.css';
 import './styles/tokens.css';
 import './styles/base.css';
 import App from './App';
+import { HouseProvider } from './data/store';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <HouseProvider>
+      <App />
+    </HouseProvider>
   </StrictMode>,
 );

@@ -7,9 +7,11 @@ import { useNight } from './hooks/useNight';
 import { useViewport } from './hooks/useViewport';
 import { CursorTag } from './ui/CursorTag';
 import { Front } from './ui/Front';
-import { Dial, Placard, Wordmark } from './ui/RoomChrome';
+import { Dial, Wordmark } from './ui/RoomChrome';
+import { Panel } from './ui/Panel';
 import { Stage } from './ui/Stage';
 import './ui/ui.css';
+import './ui/rooms.css';
 
 interface Hover {
   id: RoomId;
@@ -25,7 +27,7 @@ export default function App() {
   const { vw, vh, resizing } = useViewport();
 
   const here = room ? ROOM_BY_ID[room] : null;
-  const metrics = measure(vw, vh);
+  const metrics = measure(vw, vh, room === 'correspondence' ? 'ai' : 'data');
   const view = fit(here ? here.frame : HOME_FRAME, here ? metrics.roomRegion : metrics.houseRegion);
 
   // Walking into a different room clears whatever was being pointed at.
@@ -76,7 +78,7 @@ export default function App() {
   const vars = { '--col': `${metrics.col}px`, '--panel': `${metrics.panel}px` } as CSSProperties;
 
   return (
-    <div className="app" data-view={room ? 'room' : 'house'} data-layout={metrics.layout} style={vars}>
+    <div className="app" data-view={room ? 'room' : 'house'} data-room={room ?? undefined} data-layout={metrics.layout} style={vars}>
       <Stage view={view} still={resizing} parallax={!room}>
         <Scene
           active={room}
@@ -92,7 +94,7 @@ export default function App() {
       <Front hover={hoverId} onHover={hoverList} />
       <Wordmark />
       <Dial room={room} />
-      <Placard room={here} feature={feature} onFeature={setFeature} />
+      <Panel room={here} />
       <CursorTag text={tag} />
     </div>
   );

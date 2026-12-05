@@ -4,10 +4,10 @@
   anonymous profiles, and the competition catalog.
 */
 
-import { CATALOG } from '../shared/catalog';
-import { computeStats, countMentions, datasetLimits, similarProfiles, type CorpusProfile, type GroupStats, type MajorGroup, majorGroup } from '../shared/patterns';
-import { STATS, SCORING_RULE, tally } from '../shared/scoring';
-import { ACCOMPLISHMENT_KINDS, ACTIVITY_CATEGORIES, COMPETITION_CATEGORIES, LEVELS, REGISTRATIONS, labelOf, type HouseData, type Person } from '../shared/types';
+import { CATALOG } from '../shared/catalog.js';
+import { computeStats, countMentions, datasetLimits, similarProfiles, type CorpusProfile, type GroupStats, type MajorGroup, majorGroup } from '../shared/patterns.js';
+import { STATS, SCORING_RULE, tally } from '../shared/scoring.js';
+import { ACCOMPLISHMENT_KINDS, ACTIVITY_CATEGORIES, COMPETITION_CATEGORIES, LEVELS, REGISTRATIONS, labelOf, type HouseData, type Person } from '../shared/types.js';
 
 export type Mode = 'chat' | 'rate' | 'compare' | 'ideas' | 'next' | 'deadlines' | 'gaps' | 'discover';
 

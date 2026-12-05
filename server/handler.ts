@@ -5,10 +5,10 @@
 */
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { CorpusProfile } from '../shared/patterns';
-import type { ChatMessage, HouseData } from '../shared/types';
-import { buildSystemPrompt, MODES, type Mode } from './context';
-import { engines, startStream } from './providers';
+import type { CorpusProfile } from '../shared/patterns.js';
+import type { ChatMessage, HouseData } from '../shared/types.js';
+import { buildSystemPrompt, MODES, type Mode } from './context.js';
+import { engines, startStream } from './providers.js';
 
 type Env = Record<string, string | undefined>;
 

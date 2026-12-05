@@ -70,6 +70,17 @@ interface Body {
 }
 
 export async function handleAi(request: Request, env: Env): Promise<Response> {
+  try {
+    return await handle(request, env);
+  } catch (err) {
+    // Never fail silently: tell the page what went wrong (no secrets in here).
+    const detail = err instanceof Error ? err.message : String(err);
+    console.error('Correspondent failed:', err);
+    return json(500, { error: `The Correspondent tripped over something: ${detail.slice(0, 300)}` });
+  }
+}
+
+async function handle(request: Request, env: Env): Promise<Response> {
   if (request.method !== 'POST') return json(405, { error: 'POST only' });
 
   let body: Body;
@@ -150,7 +161,7 @@ export async function handleAi(request: Request, env: Env): Promise<Response> {
     const limited = /429|quota|rate/i.test(detail);
     return json(limited ? 429 : 502, {
       error: limited ? 'All free AI engines are rate-limited right now. Try again in a minute (daily quotas reset at midnight Pacific).' : 'The AI engines failed to answer.',
-      detail: detail.slice(0, 500),
+      detail: detail.replace(/(key|token)=[^&\s]+/gi, '$1=…').slice(0, 900),
     });
   }
 }

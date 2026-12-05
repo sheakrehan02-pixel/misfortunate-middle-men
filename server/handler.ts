@@ -161,7 +161,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const limited = /429|quota|rate/i.test(detail);
     return json(limited ? 429 : 502, {
       error: limited ? 'All free AI engines are rate-limited right now. Try again in a minute (daily quotas reset at midnight Pacific).' : 'The AI engines failed to answer.',
-      detail: detail.slice(0, 500),
+      detail: detail.replace(/(key|token)=[^&\s]+/gi, '$1=…').slice(0, 900),
     });
   }
 }

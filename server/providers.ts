@@ -56,7 +56,9 @@ function gemini(model: string, key: string): Engine {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: system }] },
           contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-          generationConfig: { temperature: 0.7, maxOutputTokens: 2048 },
+          // Thinking models spend part of this budget reasoning before they write,
+          // so it must be generous or answers stop halfway.
+          generationConfig: { temperature: 0.7, maxOutputTokens: 16384 },
         }),
       });
       await check(res, 'Gemini');
@@ -64,9 +66,11 @@ function gemini(model: string, key: string): Engine {
         for await (const data of sse(res)) {
           try {
             const json = JSON.parse(data);
-            for (const part of json.candidates?.[0]?.content?.parts ?? []) {
+            const cand = json.candidates?.[0];
+            for (const part of cand?.content?.parts ?? []) {
               if (part.text && !part.thought) yield part.text as string;
             }
+            if (cand?.finishReason === 'MAX_TOKENS') yield '\n\n_(I ran out of room. Ask me to continue.)_';
           } catch {
             /* keep-alive or partial line */
           }
@@ -89,7 +93,7 @@ function groq(model: string, key: string): Engine {
           model,
           stream: true,
           temperature: 0.7,
-          max_completion_tokens: 1500,
+          max_completion_tokens: 4096,
           messages: [{ role: 'system', content: system }, ...messages.slice(-6)],
         }),
       });
@@ -98,8 +102,9 @@ function groq(model: string, key: string): Engine {
         for await (const data of sse(res)) {
           if (data === '[DONE]') return;
           try {
-            const text = JSON.parse(data).choices?.[0]?.delta?.content;
-            if (text) yield text as string;
+            const choice = JSON.parse(data).choices?.[0];
+            if (choice?.delta?.content) yield choice.delta.content as string;
+            if (choice?.finish_reason === 'length') yield '\n\n_(I ran out of room. Ask me to continue.)_';
           } catch {
             /* ignore */
           }

@@ -133,8 +133,19 @@ export function engines(env: Record<string, string | undefined>): Engine[] {
   if (env.AI_PROVIDER === 'mock') return [mock()];
   const list: Engine[] = [];
   if (env.GEMINI_API_KEY) {
-    list.push(gemini(env.GEMINI_MODEL || 'gemini-flash-latest', env.GEMINI_API_KEY));
-    list.push(gemini(env.GEMINI_FALLBACK_MODEL || 'gemini-flash-lite-latest', env.GEMINI_API_KEY));
+    // Google renames models often, and each model has its own free quota.
+    // A retired or unknown name fails instantly (404), so a few spares cost
+    // nothing and keep the house answering. Override with GEMINI_MODEL.
+    const models = [
+      env.GEMINI_MODEL,
+      'gemini-3.5-flash',
+      'gemini-flash-latest',
+      'gemini-2.5-flash',
+      env.GEMINI_FALLBACK_MODEL,
+      'gemini-3.5-flash-lite',
+      'gemini-flash-lite-latest',
+    ].filter((m, i, all): m is string => Boolean(m) && all.indexOf(m) === i);
+    for (const m of models) list.push(gemini(m, env.GEMINI_API_KEY));
   }
   if (env.GROQ_API_KEY) list.push(groq(env.GROQ_MODEL || 'openai/gpt-oss-120b', env.GROQ_API_KEY));
   return list;

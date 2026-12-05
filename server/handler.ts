@@ -1,0 +1,156 @@
+/*
+  The Correspondent's request handler (framework-free: takes a Request,
+  returns a Response). Used by the Vercel function in /api and by the
+  local dev server.
+*/
+
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { CorpusProfile } from '../shared/patterns';
+import type { ChatMessage, HouseData } from '../shared/types';
+import { buildSystemPrompt, MODES, type Mode } from './context';
+import { engines, startStream } from './providers';
+
+type Env = Record<string, string | undefined>;
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+// Warm-instance caches.
+let corpusCache: { at: number; rows: CorpusProfile[] } | null = null;
+const recent = new Map<string, number[]>();
+
+function throttled(key: string, perMinute = 15): boolean {
+  const now = Date.now();
+  const hits = (recent.get(key) ?? []).filter((t) => now - t < 60_000);
+  hits.push(now);
+  recent.set(key, hits);
+  return hits.length > perMinute;
+}
+
+async function loadCorpus(admin: SupabaseClient | null, env: Env): Promise<CorpusProfile[]> {
+  if (corpusCache && Date.now() - corpusCache.at < 10 * 60_000) return corpusCache.rows;
+  let rows: CorpusProfile[] = [];
+  if (admin) {
+    const { data, error } = await admin.from('corpus_profiles').select('*').limit(5000);
+    if (!error && data) rows = data as CorpusProfile[];
+  } else if (env.LOCAL_CORPUS_PATH) {
+    // Local development only: the git-ignored file built by scripts/build-corpus.ts
+    try {
+      const { readFile } = await import('node:fs/promises');
+      rows = JSON.parse(await readFile(env.LOCAL_CORPUS_PATH, 'utf8'));
+    } catch {
+      rows = [];
+    }
+  }
+  corpusCache = { at: Date.now(), rows };
+  return rows;
+}
+
+async function loadHouse(admin: SupabaseClient): Promise<HouseData> {
+  const [people, activities, competitions, accomplishments] = await Promise.all([
+    admin.from('profiles').select('*'),
+    admin.from('activities').select('*').order('created_at'),
+    admin.from('competitions').select('*').order('date', { nullsFirst: false }),
+    admin.from('accomplishments').select('*').order('date', { ascending: false }),
+  ]);
+  return {
+    people: people.data ?? [],
+    activities: (activities.data ?? []).map((a) => ({ ...a, milestones: Array.isArray(a.milestones) ? a.milestones : [] })),
+    competitions: competitions.data ?? [],
+    accomplishments: accomplishments.data ?? [],
+  } as HouseData;
+}
+
+interface Body {
+  messages?: ChatMessage[];
+  mode?: string;
+  askerId?: string;
+  /** Demo mode only: the browser's local data. */
+  house?: HouseData;
+}
+
+export async function handleAi(request: Request, env: Env): Promise<Response> {
+  if (request.method !== 'POST') return json(405, { error: 'POST only' });
+
+  let body: Body;
+  try {
+    body = await request.json();
+  } catch {
+    return json(400, { error: 'Bad JSON' });
+  }
+
+  const messages = (body.messages ?? [])
+    .filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
+    .slice(-12)
+    .map((m) => ({ role: m.role, content: m.content.slice(0, 6000) }));
+  if (!messages.length || messages.at(-1)!.role !== 'user') return json(400, { error: 'Send at least one user message.' });
+  const mode: Mode = MODES.includes(body.mode as Mode) ? (body.mode as Mode) : 'chat';
+
+  const list = engines(env);
+  if (!list.length) return json(503, { error: 'The AI is not configured yet: add GEMINI_API_KEY (and optionally GROQ_API_KEY) in Vercel.' });
+
+  const supabaseReady = Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY && env.SUPABASE_SERVICE_ROLE_KEY);
+  let house: HouseData;
+  let askerId: string;
+  let admin: SupabaseClient | null = null;
+
+  if (supabaseReady) {
+    const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
+    if (!token) return json(401, { error: 'Sign in first.' });
+    const anon = createClient(env.SUPABASE_URL!, env.SUPABASE_ANON_KEY!, { auth: { persistSession: false } });
+    const { data: user, error } = await anon.auth.getUser(token);
+    if (error || !user.user) return json(401, { error: 'Your session expired. Sign in again.' });
+    askerId = user.user.id;
+    admin = createClient(env.SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+    house = await loadHouse(admin);
+  } else {
+    // Demo mode is for local development. Refuse on a real deployment so
+    // strangers can't spend your free AI quota.
+    if (env.VERCEL_ENV === 'production' && env.ALLOW_DEMO_AI !== 'true') {
+      return json(503, { error: 'Connect Supabase (see SETUP.md) to use the AI on the live site.' });
+    }
+    if (!body.house || !Array.isArray(body.house.people)) return json(400, { error: 'Demo mode needs house data.' });
+    house = body.house;
+    askerId = body.askerId ?? house.people[0]?.id ?? 'demo';
+  }
+
+  if (throttled(askerId)) return json(429, { error: 'Easy, tiger: too many questions in a minute. Try again shortly.' });
+
+  const corpus = await loadCorpus(admin, env);
+  const question = messages.at(-1)!.content;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 55_000);
+
+  try {
+    const { engine, chunks } = await startStream(
+      list,
+      (compact) => buildSystemPrompt(house, corpus, { mode, askerId, question, compact }),
+      messages,
+      controller.signal,
+    );
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      async start(ctrl) {
+        try {
+          for await (const chunk of chunks) ctrl.enqueue(encoder.encode(chunk));
+        } catch {
+          ctrl.enqueue(encoder.encode('\n\n_(The answer was cut off. Ask me to continue.)_'));
+        } finally {
+          clearTimeout(timer);
+          ctrl.close();
+        }
+      },
+    });
+    return new Response(stream, {
+      headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-ai-engine': engine.name },
+    });
+  } catch (err) {
+    clearTimeout(timer);
+    const detail = err instanceof Error ? err.message : String(err);
+    const limited = /429|quota|rate/i.test(detail);
+    return json(limited ? 429 : 502, {
+      error: limited ? 'All free AI engines are rate-limited right now. Try again in a minute (daily quotas reset at midnight Pacific).' : 'The AI engines failed to answer.',
+      detail: detail.slice(0, 500),
+    });
+  }
+}

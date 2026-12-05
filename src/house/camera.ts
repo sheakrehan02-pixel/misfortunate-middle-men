@@ -49,12 +49,13 @@ const clamp = (min: number, value: number, max: number) => Math.min(max, Math.ma
  * `panel` as CSS variables, so the camera and the stylesheet always agree
  * about where the house is allowed to be.
  */
-export function measure(vw: number, vh: number): Metrics {
+export function measure(vw: number, vh: number, panelKind: 'ai' | 'data' = 'data'): Metrics {
   const wide = vw >= 920 && vw > vh * 1.08;
 
   if (wide) {
     const col = clamp(390, vw * 0.345, 560);
-    const panel = clamp(370, vw * 0.3, 460);
+    // Rooms are working rooms now, so the sheet beside the drawing is wide.
+    const panel = panelKind === 'ai' ? clamp(520, vw * 0.56, 920) : clamp(480, vw * 0.5, 820);
     return {
       layout: 'wide',
       col,
@@ -67,9 +68,10 @@ export function measure(vw: number, vh: number): Metrics {
   // Kicker + two lines of title + the standfirst, then the room chips below.
   const titleSize = Math.min(vw * 0.125, 64);
   const standfirst = vw < 330 ? 76 : 56;
-  const head = 62 + titleSize * 1.78 + standfirst;
+  const ask = 52; // the line to the Correspondent
+  const head = 62 + titleSize * 1.78 + standfirst + ask;
   const nav = 112;
-  const sheet = Math.round(vh * 0.56);
+  const sheet = Math.round(vh * 0.72);
   return {
     layout: 'tall',
     col: vw,

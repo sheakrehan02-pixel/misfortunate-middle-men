@@ -262,7 +262,7 @@ export async function askCorrespondent(
     let msg = `The Correspondent couldn't answer (${res.status}).`;
     try {
       const j = await res.json();
-      if (j.error) msg = j.error + (j.detail ? ` (${String(j.detail).slice(0, 200)})` : '');
+      if (j.error) msg = j.error + (j.detail ? ` (${String(j.detail).slice(0, 600)})` : '');
     } catch {
       /* not JSON */
     }

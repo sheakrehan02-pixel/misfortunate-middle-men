@@ -70,6 +70,17 @@ interface Body {
 }
 
 export async function handleAi(request: Request, env: Env): Promise<Response> {
+  try {
+    return await handle(request, env);
+  } catch (err) {
+    // Never fail silently: tell the page what went wrong (no secrets in here).
+    const detail = err instanceof Error ? err.message : String(err);
+    console.error('Correspondent failed:', err);
+    return json(500, { error: `The Correspondent tripped over something: ${detail.slice(0, 300)}` });
+  }
+}
+
+async function handle(request: Request, env: Env): Promise<Response> {
   if (request.method !== 'POST') return json(405, { error: 'POST only' });
 
   let body: Body;

@@ -4,7 +4,7 @@
   how many things you signed up for. Everything else is shown as plain counts.
 */
 
-import type { Accomplishment, HouseData, Level } from './types';
+import type { Accomplishment, HouseData, Level } from './types.js';
 
 /** Points per accomplishment, by the highest level it was recognised at. */
 export const LEVEL_POINTS: Record<Level, number> = {

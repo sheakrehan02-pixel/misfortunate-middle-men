@@ -9,7 +9,7 @@
   timeouts, but only before any text has been streamed.
 */
 
-import type { ChatMessage } from '../shared/types';
+import type { ChatMessage } from '../shared/types.js';
 
 export interface Engine {
   name: string;

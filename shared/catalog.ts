@@ -7,7 +7,7 @@
   site before relying on a date. Nothing here is scraped.
 */
 
-import type { CompetitionCategory } from './types';
+import type { CompetitionCategory } from './types.js';
 
 export interface CatalogEntry {
   id: string;

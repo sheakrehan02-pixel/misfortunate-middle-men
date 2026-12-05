@@ -6,6 +6,6 @@ dist
 !.env.example
 
 # Private profile data: never commit
-data/
+/data/
 *.csv
 .vercel

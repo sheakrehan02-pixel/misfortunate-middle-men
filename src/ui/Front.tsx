@@ -1,9 +1,12 @@
 /*
-  The title page: masthead, standfirst, and the contents list of rooms.
-  It sits beside the house on wide screens and wraps around it on tall ones.
+  The title page: masthead, a line straight to the Correspondent (the
+  main event), and the contents list of rooms.
 */
 
+import { useState } from 'react';
 import { ROOMS, type RoomId } from '../house/rooms';
+import { useHouse } from '../data/store';
+import { queueQuestion } from '../rooms/Strategist';
 
 interface FrontProps {
   hover: RoomId | null;
@@ -11,10 +14,14 @@ interface FrontProps {
 }
 
 export function Front({ hover, onHover }: FrontProps) {
+  const house = useHouse();
+  const [q, setQ] = useState('');
+  const names = house.data.people.map((p) => p.display_name).filter(Boolean);
+
   return (
     <header className="front">
       <div className="front__head">
-        <p className="kicker">Plate I — A section through the house</p>
+        <p className="kicker">Plate I: a section through the house</p>
         <h1 className="title" aria-label="Misfortunate Middle Men">
           <span className="title__line title__line--a" aria-hidden="true">
             Misfortunat<span className="slip">e</span>
@@ -27,9 +34,43 @@ export function Front({ hover, onHover }: FrontProps) {
           </span>
         </h1>
         <p className="standfirst">
-          A house for the plans, projects and friendly rivalries of <b>Vihaan Mukherjee</b> &amp; <b>Rehan Sheak</b>.
+          The extracurricular & competition HQ of <b>{names[0] ?? 'Vihaan Mukherjee'}</b> &amp; <b>{names[1] ?? 'Rehan Sheak'}</b>, with an AI strategist in the annex.
         </p>
+        <form
+          className="ask"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (q.trim()) queueQuestion(q.trim());
+            setQ('');
+            window.location.hash = '/correspondence';
+          }}
+        >
+          <label className="ask__label" htmlFor="ask">
+            Write to the Correspondent
+          </label>
+          <div className="ask__row">
+            <input id="ask" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask for ideas, a rating, or who’s ahead…" autoComplete="off" />
+            <button type="submit" className="btn btn--ink">
+              Send ✉
+            </button>
+          </div>
+          <p className="ask__who">
+            {house.mode === 'demo' ? (
+              <span>Demo mode: sample data in this browser</span>
+            ) : house.session ? (
+              <>
+                <span>Signed in{house.me ? ` as ${house.me.display_name}` : ''}</span>
+                <button type="button" className="link" onClick={() => void house.signOut()}>
+                  Sign out
+                </button>
+              </>
+            ) : (
+              <span>Locked. Enter any room to sign in.</span>
+            )}
+          </p>
+        </form>
       </div>
+
 
       <nav className="contents" aria-label="Rooms of the house">
         <p className="contents__head">
@@ -38,7 +79,7 @@ export function Front({ hover, onHover }: FrontProps) {
         </p>
         <ol>
           {ROOMS.map((room) => (
-            <li key={room.id}>
+            <li key={room.id} data-main={room.id === 'correspondence'}>
               <a
                 href={`#/${room.id}`}
                 data-lit={hover === room.id}
@@ -59,11 +100,6 @@ export function Front({ hover, onHover }: FrontProps) {
           knock on any room to go in <span>⟶</span>
         </p>
       </nav>
-
-      <p className="colophon">
-        <span>Est. MMXXVI</span>
-        <span>The sun can be persuaded to set</span>
-      </p>
     </header>
   );
 }

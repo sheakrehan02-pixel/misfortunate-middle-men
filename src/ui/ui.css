@@ -862,7 +862,7 @@
 .app[data-layout='tall'] .placard {
   inset: auto 0 0 0;
   width: 100%;
-  height: 56vh;
+  height: 72vh;
   padding: 0 14px 14px 8px;
   align-items: flex-end;
   transform: translateY(106%);

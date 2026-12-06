@@ -6,6 +6,7 @@
 
 import { CATALOG } from '../shared/catalog.js';
 import { computeStats, countMentions, datasetLimits, similarProfiles, type CorpusProfile, type GroupStats, type MajorGroup, majorGroup } from '../shared/patterns.js';
+import { searchPrograms, type ProgramEntry } from '../shared/programs.js';
 import { STATS, SCORING_RULE, tally } from '../shared/scoring.js';
 import { ACCOMPLISHMENT_KINDS, ACTIVITY_CATEGORIES, COMPETITION_CATEGORIES, LEVELS, REGISTRATIONS, labelOf, type HouseData, type Person } from '../shared/types.js';
 
@@ -70,15 +71,19 @@ export interface BuildOptions {
   /** Smaller context for the fallback provider's tight token budget. */
   compact?: boolean;
   today?: string;
+  /** The private opportunity database (programs, internships, competitions). */
+  programs?: ProgramEntry[];
 }
 
+let statsCache: { rows: CorpusProfile[]; stats: GroupStats[] } | null = null;
 let catalogCounts: { rows: CorpusProfile[]; counts: Map<string, number> } | null = null;
 
 export function buildSystemPrompt(data: HouseData, corpus: CorpusProfile[], opts: BuildOptions): string {
   const asker = data.people.find((p) => p.id === opts.askerId) ?? data.people[0];
   const other = data.people.filter((p) => p.id !== asker?.id);
   const prefer = asker?.intended_major ? majorGroup(asker.intended_major) : null;
-  const stats = corpus.length ? computeStats(corpus) : [];
+  if (!statsCache || statsCache.rows !== corpus) statsCache = { rows: corpus, stats: corpus.length ? computeStats(corpus) : [] };
+  const stats = statsCache.stats;
 
   if (!catalogCounts || catalogCounts.rows !== corpus) {
     catalogCounts = { rows: corpus, counts: new Map(CATALOG.map((c) => [c.id, countMentions(corpus, c.alias)])) };
@@ -90,6 +95,13 @@ export function buildSystemPrompt(data: HouseData, corpus: CorpusProfile[], opts
   const tallies = tally(data);
   const board = tallies
     .map((t) => `- ${t.name}: score ${t.score} · ` + STATS.map((s) => `${s.label} ${t.stats[s.id]}`).join(' · '))
+    .join('\n');
+
+  const programMatches = opts.programs?.length
+    ? searchPrograms(opts.programs, `${opts.question} ${askerText}`, opts.compact ? 4 : opts.mode === 'discover' || opts.mode === 'ideas' ? 10 : 6)
+    : [];
+  const programsBlock = programMatches
+    .map((p) => `- ${p.name}${p.institution ? ` (${p.institution})` : ''} · ${p.type} · ${p.subject} · ${p.price} · ${p.location}${p.state ? ', ' + p.state : ''} · ${p.season} · ${p.eligibility} · ${p.url}\n  about: ${p.summary.slice(0, 220)}`)
     .join('\n');
 
   const showCatalog = !opts.compact || opts.mode === 'discover' || opts.mode === 'deadlines';
@@ -129,5 +141,6 @@ Dataset limitations: ${corpus.length ? datasetLimits(corpus.length).join(' ') : 
 
 # SIMILAR ANONYMOUS PROFILES (for pattern spotting only; never identify or quote them at length)
 ${similar.length ? similar.map((r, i) => `${i + 1}. ${r.major}: ECs: ${r.extracurriculars.slice(0, 8).join('; ').slice(0, 420)} || Awards: ${r.awards.slice(0, 5).join('; ').slice(0, 240)}`).join('\n') : '(none retrieved)'}
-${showCatalog ? `\n# CATALOG OF REAL COMPETITIONS & PROGRAMS (official links; seasons are typical only)\n${catalog}` : ''}`;
+${showCatalog ? `\n# CATALOG OF REAL COMPETITIONS & PROGRAMS (official links; seasons are typical only)\n${catalog}` : ''}
+${programMatches.length ? `\n# OPPORTUNITY DATABASE MATCHES (${opts.programs!.length} programs/internships/competitions from a public dataset shared by Capplica's founder; matched to this question by keywords)\nRecommend from these when relevant, always with the official link. Describe them in your own words. The database has no deadlines: tell them to check the official site. Listings can be outdated.\n${programsBlock}` : ''}`;
 }

@@ -43,18 +43,24 @@ Optional model overrides (defaults shown): `GEMINI_MODEL=gemini-flash-latest`, `
 
 Then **Deployments → ⋯ → Redeploy**.
 
-## 4. Load the profile dataset (private)
+## 4. Load the AI's private datasets
 
-Your Applica CSVs are **not** in the repo (they're git-ignored) and never reach the browser. You upload them once, from your own computer, into the server-only `corpus_profiles` table:
+Two CSVs feed the AI. Neither is in the repo (`*.csv` and `data/` are git-ignored) and neither ever reaches the browser:
+
+- **Student profiles** (`r_collegeresults_STEM_ECs_awards_competitions.csv`): the script keeps only intended major, ECs, awards and competitions. It drops demographics, income, location, hooks, scores, admissions decisions and post links, so nothing traces back to a person. The AI uses it for counted patterns ("X% of N profiles").
+- **Opportunity database** (`Capplicas_Database_-_capplica-programs-….csv`, ~1,140 programs, internships and competitions, made public by Capplica's founder): the AI recommends from it by name with the official link.
+
+First make sure the `program_catalog` table exists. Re-running `supabase/schema.sql` in the SQL Editor is safe. Then, from the project folder on your computer (zsh):
 
 ```bash
 npm install
-SUPABASE_URL="https://YOUR-PROJECT.supabase.co" \
-SUPABASE_SERVICE_ROLE_KEY="YOUR-SERVICE-ROLE-KEY" \
-node scripts/build-corpus.ts path/to/applica-physics-profiles.csv path/to/applica-med-profiles.csv --upload
+read "SUPABASE_URL?Supabase Project URL: "; export SUPABASE_URL
+read -s "SUPABASE_SERVICE_ROLE_KEY?Service role key: "; export SUPABASE_SERVICE_ROLE_KEY; echo
+node scripts/build-corpus.ts path/to/r_collegeresults….csv path/to/Capplicas_Database….csv --upload
+unset SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY
 ```
 
-(Needs Node 22.18 or newer.) The script keeps only the major, extracurriculars and awards. It drops demographics, test scores and acceptances on purpose, removes duplicate posts, and prints how many profiles it kept (429 from your two files). Run it again whenever you get new CSVs.
+(Needs Node 22.18 or newer.) Expect about 2,436 profiles and 1,141 opportunities. Re-running replaces the old rows. The AI picks up new data within about 10 minutes.
 
 ## 5. First visit
 
@@ -67,7 +73,7 @@ Open the site and enter any room. Sign in, fill in your profile (name, grade, in
 ```bash
 npm install
 cp .env.example .env.local   # fill in what you have; leave Supabase blank for demo mode
-node scripts/build-corpus.ts physics.csv med.csv   # builds the local pattern file
+node scripts/build-corpus.ts profiles.csv programs.csv   # builds the local data files
 npm run dev
 ```
 
@@ -80,10 +86,11 @@ api/ai.ts             Vercel function: POST /api/ai
 server/handler.ts     auth, rate limit, loads data, streams the answer
 server/context.ts     what the AI is told (rules, both profiles, scoreboard, patterns, catalog)
 server/providers.ts   Gemini → Gemini-Lite → Groq fallback
-shared/patterns.ts    keyword pattern stats over the private dataset
+shared/patterns.ts    keyword pattern stats over the private profile dataset
+shared/programs.ts    keyword matching over the private opportunity database
 shared/catalog.ts     hand-checked competitions & programs (official links)
 shared/scoring.ts     the scoreboard rule
 src/rooms/*           the five rooms' interfaces
 supabase/schema.sql   database + security rules
-scripts/build-corpus.ts  CSV → private dataset
+scripts/build-corpus.ts  CSVs → private datasets (strips personal details)
 ```

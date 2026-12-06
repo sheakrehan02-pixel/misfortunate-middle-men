@@ -10,6 +10,6 @@ A shared HQ for Rehan & Vihaan: an illustrated house with an **AI strategist** i
 | 4 · The Archive | Accomplishments by year: the only thing that scores points |
 | 5 · The Study | The head-to-head chalkboard, with the scoring rule shown in full |
 
-The AI runs on free tiers (Gemini, falling back to Groq). It reads both of your profiles plus anonymous pattern statistics from a private STEM profile dataset. It's told never to invent statistics or deadlines and never to predict admissions.
+The AI runs on free tiers (Gemini, falling back to Groq). It reads both of your profiles plus anonymous pattern statistics from ~2,400 STEM applicant profiles and a private database of ~1,140 programs, internships and competitions. It's told never to invent statistics or deadlines and never to predict admissions.
 
 **Setup:** see [SETUP.md](SETUP.md). Development: `npm install && npm run dev`.

@@ -6,6 +6,7 @@
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { CorpusProfile } from '../shared/patterns.js';
+import type { ProgramEntry } from '../shared/programs.js';
 import type { ChatMessage, HouseData } from '../shared/types.js';
 import { buildSystemPrompt, MODES, type Mode } from './context.js';
 import { engines, startStream } from './providers.js';
@@ -16,7 +17,7 @@ const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 // Warm-instance caches.
-let corpusCache: { at: number; rows: CorpusProfile[] } | null = null;
+let datasetCache: { at: number; corpus: CorpusProfile[]; programs: ProgramEntry[] } | null = null;
 const recent = new Map<string, number[]>();
 
 function throttled(key: string, perMinute = 15): boolean {
@@ -27,23 +28,44 @@ function throttled(key: string, perMinute = 15): boolean {
   return hits.length > perMinute;
 }
 
-async function loadCorpus(admin: SupabaseClient | null, env: Env): Promise<CorpusProfile[]> {
-  if (corpusCache && Date.now() - corpusCache.at < 10 * 60_000) return corpusCache.rows;
-  let rows: CorpusProfile[] = [];
-  if (admin) {
-    const { data, error } = await admin.from('corpus_profiles').select('*').limit(5000);
-    if (!error && data) rows = data as CorpusProfile[];
-  } else if (env.LOCAL_CORPUS_PATH) {
-    // Local development only: the git-ignored file built by scripts/build-corpus.ts
-    try {
-      const { readFile } = await import('node:fs/promises');
-      rows = JSON.parse(await readFile(env.LOCAL_CORPUS_PATH, 'utf8'));
-    } catch {
-      rows = [];
-    }
+/** Reads a whole server-only table; Supabase returns at most 1000 rows per request. */
+async function readAll<T>(admin: SupabaseClient, table: string): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; from < 20_000; from += 1000) {
+    const { data, error } = await admin.from(table).select('*').range(from, from + 999);
+    if (error) throw new Error(`${table}: ${error.message}`);
+    out.push(...((data ?? []) as T[]));
+    if (!data || data.length < 1000) break;
   }
-  corpusCache = { at: Date.now(), rows };
-  return rows;
+  return out;
+}
+
+async function readLocal<T>(path: string | undefined): Promise<T[]> {
+  if (!path) return [];
+  try {
+    const { readFile } = await import('node:fs/promises');
+    return JSON.parse(await readFile(path, 'utf8'));
+  } catch {
+    return [];
+  }
+}
+
+/** The private datasets (profiles for patterns, programs to recommend), cached per warm instance. */
+async function loadDatasets(admin: SupabaseClient | null, env: Env): Promise<{ corpus: CorpusProfile[]; programs: ProgramEntry[] }> {
+  if (datasetCache && Date.now() - datasetCache.at < 10 * 60_000) return datasetCache;
+  let corpus: CorpusProfile[] = [];
+  let programs: ProgramEntry[] = [];
+  if (admin) {
+    // A missing table (e.g. program_catalog not created yet) shouldn't break the AI.
+    corpus = await readAll<CorpusProfile>(admin, 'corpus_profiles').catch(() => []);
+    programs = await readAll<ProgramEntry>(admin, 'program_catalog').catch(() => []);
+  } else {
+    // Local development only: git-ignored files built by scripts/build-corpus.ts
+    corpus = await readLocal<CorpusProfile>(env.LOCAL_CORPUS_PATH);
+    programs = await readLocal<ProgramEntry>(env.LOCAL_PROGRAMS_PATH);
+  }
+  datasetCache = { at: Date.now(), corpus, programs };
+  return datasetCache;
 }
 
 async function loadHouse(admin: SupabaseClient): Promise<HouseData> {
@@ -127,7 +149,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
 
   if (throttled(askerId)) return json(429, { error: 'Easy, tiger: too many questions in a minute. Try again shortly.' });
 
-  const corpus = await loadCorpus(admin, env);
+  const { corpus, programs } = await loadDatasets(admin, env);
   const question = messages.at(-1)!.content;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 55_000);
@@ -135,7 +157,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
   try {
     const { engine, chunks } = await startStream(
       list,
-      (compact) => buildSystemPrompt(house, corpus, { mode, askerId, question, compact }),
+      (compact) => buildSystemPrompt(house, corpus, { mode, askerId, question, compact, programs }),
       messages,
       controller.signal,
     );

@@ -9,7 +9,7 @@ function localApi(mode: string): Plugin {
   return {
     name: 'local-api',
     configureServer(server: ViteDevServer) {
-      const env = { LOCAL_CORPUS_PATH: 'data/corpus.local.json', ...loadEnv(mode, process.cwd(), '') };
+      const env = { LOCAL_CORPUS_PATH: 'data/corpus.local.json', LOCAL_PROGRAMS_PATH: 'data/programs.local.json', ...loadEnv(mode, process.cwd(), '') };
       server.middlewares.use('/api/ai', async (req, res) => {
         try {
           const chunks: Buffer[] = [];

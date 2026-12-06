@@ -96,6 +96,26 @@ create table if not exists public.corpus_profiles (
 );
 
 -- ---------------------------------------------------------------
+-- The private program database the AI recommends from.
+-- Server-only, like corpus_profiles.
+-- ---------------------------------------------------------------
+create table if not exists public.program_catalog (
+  id text primary key,
+  name text not null,
+  institution text default '',
+  org_type text default '',
+  type text default '',
+  subject text default '',
+  price text default '',
+  state text default '',
+  location text default '',
+  eligibility text default '',
+  season text default '',
+  url text default '',
+  summary text default ''
+);
+
+-- ---------------------------------------------------------------
 -- Row level security
 --   * both of you can READ everything the two of you track (it's a shared HQ)
 --   * each of you can only WRITE your own rows
@@ -108,6 +128,7 @@ alter table public.competitions enable row level security;
 alter table public.accomplishments enable row level security;
 alter table public.ai_messages enable row level security;
 alter table public.corpus_profiles enable row level security;
+alter table public.program_catalog enable row level security;
 
 do $$
 declare t text;
@@ -131,7 +152,7 @@ create policy "write own" on public.profiles for all to authenticated using (id 
 drop policy if exists "own chats" on public.ai_messages;
 create policy "own chats" on public.ai_messages for all to authenticated using (owner = auth.uid()) with check (owner = auth.uid());
 
--- corpus_profiles intentionally has no policies: RLS on + no policy = no browser access.
+-- corpus_profiles and program_catalog intentionally have no policies: RLS on + no policy = no browser access.
 
 create index if not exists activities_owner_idx on public.activities (owner);
 create index if not exists competitions_owner_idx on public.competitions (owner);

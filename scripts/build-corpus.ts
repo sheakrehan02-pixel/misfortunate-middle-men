@@ -104,8 +104,15 @@ for (const file of files) {
         dropped++;
         continue;
       }
+      const id = hash(`${name}|${url}`);
+      // The sheet lists a few programs twice; keep the first copy.
+      if (seen.has(id)) {
+        dropped++;
+        continue;
+      }
+      seen.add(id);
       programs.push({
-        id: hash(`${name}|${url}`),
+        id,
         name,
         institution: (r.Name || '').trim(),
         org_type: (r.Organization || '').trim(),

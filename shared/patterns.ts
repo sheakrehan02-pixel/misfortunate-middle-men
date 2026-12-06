@@ -15,7 +15,7 @@ export interface CorpusProfile {
   awards: string[];
 }
 
-export type MajorGroup = 'physics' | 'engineering' | 'life-sciences' | 'chemistry' | 'health' | 'cs';
+export type MajorGroup = 'physics' | 'engineering' | 'life-sciences' | 'chemistry' | 'health' | 'cs' | 'math';
 
 export const MAJOR_GROUP_LABEL: Record<MajorGroup, string> = {
   physics: 'Physics & astronomy',
@@ -24,15 +24,24 @@ export const MAJOR_GROUP_LABEL: Record<MajorGroup, string> = {
   chemistry: 'Chemistry',
   health: 'Health & medicine',
   cs: 'Computer science',
+  math: 'Mathematics & statistics',
 };
 
-export function majorGroup(major: string): MajorGroup {
+export function majorGroup(major: string, category = ''): MajorGroup {
   const m = major.toLowerCase();
-  if (/comput(er|ation)|biomedical computations/.test(m) && !/computational biology/.test(m)) return 'cs';
+  if (/comput(er|ation)|biomedical computations|data science/.test(m) && !/computational biology/.test(m)) return 'cs';
   if (/engineer/.test(m)) return 'engineering';
   if (/physic|astro|astronom/.test(m) && !/biophysic/.test(m)) return 'physics';
-  if (/^chemistry/.test(m)) return 'chemistry';
-  if (/health|nursing|medicine/.test(m)) return 'health';
+  if (/\bmath|statistic/.test(m)) return 'math';
+  if (/chemi/.test(m) && !/biochem/.test(m)) return 'chemistry';
+  if (/health|nursing|medicine|pre-?med/.test(m)) return 'health';
+  if (/bio|neuro|genet|ecolog|zoolog|marine|psycholog|kinesiolog/.test(m)) return 'life-sciences';
+  // Fall back to the dataset's own category label, e.g. "Engineering; Biology".
+  const first = category.split(';')[0].trim().toLowerCase();
+  if (first.startsWith('engineer')) return 'engineering';
+  if (first.startsWith('math')) return 'math';
+  if (first.startsWith('physic')) return 'physics';
+  if (first.startsWith('chem')) return 'chemistry';
   return 'life-sciences';
 }
 
@@ -114,7 +123,7 @@ export function countMentions(rows: CorpusProfile[], re: RegExp): number {
 
 /** Dataset caveats the AI must always keep visible. */
 export const datasetLimits = (n: number) => [
-  'Self-reported, anonymous posts: unverified and often abbreviated.',
+  'Self-reported, anonymised posts from r/collegeresults (2020–2026): unverified and often abbreviated.',
   'Only students who chose to share results: biased toward successful, online, competitive applicants (survivorship bias).',
   `${n} STEM profiles after de-duplication; subgroups under ~40 profiles are noisy.`,
   'Keyword matching is crude: a "research" match can mean anything from a weekend course to a published paper.',

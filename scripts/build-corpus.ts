@@ -34,6 +34,11 @@ if (!files.length) {
   process.exit(1);
 }
 
+/** Cut to n characters without splitting an emoji, and drop characters Postgres rejects. */
+const cut = (s: string, n: number) =>
+  Array.from(s.replace(/\u0000/g, '').replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, ''))
+    .slice(0, n)
+    .join('');
 const hash = (s: string) => createHash('sha1').update(s).digest('hex').slice(0, 16);
 const clean = (s: string) =>
   s
@@ -49,7 +54,7 @@ const items = (s: string | undefined) =>
     .split(/\s*\|\|\s*|\s\|\s/)
     .map(clean)
     .filter((x) => !isPlaceholder(x))
-    .map((x) => x.slice(0, 320));
+    .map((x) => cut(x, 320));
 
 const profiles: CorpusProfile[] = [];
 const programs: ProgramEntry[] = [];
@@ -68,7 +73,7 @@ for (const file of files) {
 
   if (kind === 'profiles') {
     for (const r of records) {
-      const major = clean((r.intended_major_raw ?? r.major ?? '').replace(/\(write here\)/i, '')).slice(0, 120);
+      const major = cut(clean((r.intended_major_raw ?? r.major ?? '').replace(/\(write here\)/i, '')), 120);
       const extracurriculars = items(r.extracurriculars);
       const awards = [...new Set([...items(r.awards_honors ?? r.awards), ...items(r.competitions)])];
       if (!major || extracurriculars.length === 0) {
@@ -93,7 +98,7 @@ for (const file of files) {
   } else {
     for (const r of records) {
       // In this export "Details" is the program's name and "Name" its institution.
-      const name = clean(r.Details || r.Name || '');
+      const name = cut(clean(r.Details || r.Name || ''), 200);
       const url = (r.URL || '').trim();
       if (!name || !/^https?:\/\//.test(url)) {
         dropped++;
@@ -112,7 +117,7 @@ for (const file of files) {
         eligibility: (r.International || '').trim(),
         season: (r.Season || '').replace('Spriing', 'Spring').trim(),
         url,
-        summary: (r.Summary || '').replace(/\s+/g, ' ').trim().slice(0, 400),
+        summary: cut((r.Summary || '').replace(/\s+/g, ' ').trim(), 400),
       });
     }
   }

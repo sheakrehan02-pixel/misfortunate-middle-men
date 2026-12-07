@@ -181,8 +181,13 @@ async function handle(request: Request, env: Env): Promise<Response> {
     clearTimeout(timer);
     const detail = err instanceof Error ? err.message : String(err);
     const limited = /429|quota|rate/i.test(detail);
-    return json(limited ? 429 : 502, {
-      error: limited ? 'All free AI engines are rate-limited right now. Try again in a minute (daily quotas reset at midnight Pacific).' : 'The AI engines failed to answer.',
+    const slow = /timed out|abort/i.test(detail);
+    return json(limited ? 429 : slow ? 504 : 502, {
+      error: limited
+        ? 'All free AI engines are rate-limited right now. Try again in a minute (daily quotas reset at midnight Pacific).'
+        : slow
+          ? 'The AI engines are slow to respond right now. Try again in a moment.'
+          : 'The AI engines failed to answer.',
       detail: detail.replace(/(key|token)=[^&\s]+/gi, '$1=…').slice(0, 900),
     });
   }

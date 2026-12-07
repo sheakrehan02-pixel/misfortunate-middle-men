@@ -44,23 +44,42 @@ async function check(res: Response, who: string) {
   throw new Error(`${who} ${res.status}: ${body}`);
 }
 
+/** Gemini 2.x takes a token budget; Gemini 3 and later take a level. */
+function thinkingFor(model: string): Record<string, unknown> {
+  return /gemini-(1|2)\./.test(model) ? { thinkingBudget: 1024 } : { thinkingLevel: 'low' };
+}
+
 function gemini(model: string, key: string): Engine {
   return {
     name: `gemini:${model}`,
     compact: false,
     async stream(system, messages, signal) {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
-        method: 'POST',
-        signal,
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: system }] },
-          contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-          // Thinking models spend part of this budget reasoning before they write,
-          // so it must be generous or answers stop halfway.
-          generationConfig: { temperature: 0.7, maxOutputTokens: 16384 },
-        }),
-      });
+      const call = (thinking: boolean) =>
+        fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
+          method: 'POST',
+          signal,
+          headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: system }] },
+            contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+            generationConfig: {
+              temperature: 0.7,
+              // Thinking models spend part of this budget reasoning before they write,
+              // so it must be generous or answers stop halfway.
+              maxOutputTokens: 16384,
+              // Thinking models send no text until they finish reasoning; on a big
+              // prompt that can take longer than the whole Vercel time limit. Keep
+              // the reasoning short so the first words arrive quickly.
+              ...(thinking ? { thinkingConfig: thinkingFor(model) } : {}),
+            },
+          }),
+        });
+      let res = await call(true);
+      // A model that rejects the thinking setting (400) gets a second try without it.
+      if (res.status === 400) {
+        const body = await res.text().catch(() => '');
+        res = /thinking/i.test(body) ? await call(false) : new Response(body, { status: 400 });
+      }
       await check(res, 'Gemini');
       return (async function* () {
         for await (const data of sse(res)) {
@@ -156,10 +175,17 @@ export function engines(env: Record<string, string | undefined>): Engine[] {
   return list;
 }
 
+/** How long one engine may take to send its first words before we try the next. */
+const FIRST_WORDS_MS = 15_000;
+
 /**
  * Try each engine until one starts streaming. Returns the engine used and
  * an iterator that already has its first chunk ready (so failures that
  * happen before any output can still fall through).
+ *
+ * Each engine gets its own deadline for the first words, so one slow or
+ * stuck engine can't use up the whole request and stop the backups from
+ * being tried. The outer signal still ends everything (Vercel's time limit).
  */
 export async function startStream(
   list: Engine[],
@@ -168,25 +194,50 @@ export async function startStream(
   signal: AbortSignal,
 ): Promise<{ engine: Engine; chunks: AsyncIterable<string> }> {
   const errors: string[] = [];
-  for (const engine of list) {
+  const queue = [...list];
+  while (queue.length) {
+    const engine = queue.shift()!;
+    if (signal.aborted) break;
+    const own = new AbortController();
+    const forward = () => own.abort();
+    signal.addEventListener('abort', forward, { once: true });
+    let slow = false;
+    const timer = setTimeout(() => {
+      slow = true;
+      own.abort();
+    }, FIRST_WORDS_MS);
     try {
-      const it = (await engine.stream(buildSystem(engine.compact), messages, signal))[Symbol.asyncIterator]();
+      const it = (await engine.stream(buildSystem(engine.compact), messages, own.signal))[Symbol.asyncIterator]();
       const first = await it.next();
+      clearTimeout(timer);
       if (first.done) throw new SkipError(`${engine.name} returned nothing`);
       return {
         engine,
         chunks: (async function* () {
-          yield first.value;
-          for (;;) {
-            const next = await it.next();
-            if (next.done) return;
-            yield next.value;
+          try {
+            yield first.value;
+            for (;;) {
+              const next = await it.next();
+              if (next.done) return;
+              yield next.value;
+            }
+          } finally {
+            signal.removeEventListener('abort', forward);
           }
         })(),
       };
     } catch (err) {
-      errors.push(err instanceof Error ? err.message : String(err));
-      if (signal.aborted) break; // otherwise fall through to the next engine
+      clearTimeout(timer);
+      signal.removeEventListener('abort', forward);
+      const msg = err instanceof Error ? err.message : String(err);
+      errors.push(slow ? `${engine.name} timed out (no answer within ${FIRST_WORDS_MS / 1000}s)` : `${engine.name}: ${msg}`);
+      // A slow provider is usually slow for all its models, so try the
+      // other providers (e.g. Groq) next, before its remaining models.
+      if (slow) {
+        const provider = engine.name.split(':')[0];
+        queue.sort((a, b) => Number(a.name.startsWith(provider + ':')) - Number(b.name.startsWith(provider + ':')));
+      }
+      // otherwise fall through to the next engine
     }
   }
   throw new Error(errors.join(' | ') || 'No AI engine configured');

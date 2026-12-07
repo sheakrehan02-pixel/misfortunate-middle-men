@@ -176,7 +176,7 @@ export function engines(env: Record<string, string | undefined>): Engine[] {
 }
 
 /** How long one engine may take to send its first words before we try the next. */
-const FIRST_WORDS_MS = 15_000;
+const FIRST_WORDS_MS = 90_000;
 
 /**
  * Try each engine until one starts streaming. Returns the engine used and

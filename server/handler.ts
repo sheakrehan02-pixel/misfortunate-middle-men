@@ -152,7 +152,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
   const { corpus, programs } = await loadDatasets(admin, env);
   const question = messages.at(-1)!.content;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 55_000);
+  const timer = setTimeout(() => controller.abort(), 290_000);
 
   try {
     const { engine, chunks } = await startStream(

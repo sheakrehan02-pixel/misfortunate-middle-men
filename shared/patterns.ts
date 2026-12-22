@@ -54,8 +54,8 @@ export interface Signal {
 
 export const SIGNALS: Signal[] = [
   { id: 'research', label: 'Any research experience', re: /research|\blab\b|laborator/ },
-  { id: 'publication', label: 'Publication / paper / conference presentation', re: /publish|publication|journal|first author|co-?author|preprint|paper (being|under|was)|presented (at|research)|conference present/ },
-  { id: 'internship', label: 'Internship', re: /intern/ },
+  { id: 'publication', label: 'Publication / paper / conference presentation', re: /\bpublish|\bself-publish|publication|\bjournals?\b|first author|co-?author|preprint|paper (being|under|was)|presented (at|research)|conference present/ },
+  { id: 'internship', label: 'Internship', re: /\bintern(s|ed|ing|ships?)?\b/ },
   { id: 'selective-program', label: 'Selective summer program (SSP, RSI, MITES, COSMOS, PROMYS, governor’s school…)', re: /\bssp\b|summer science program|\brsi\b|research science institute|mites|mostec|cosmos|promys|ross program|simr|clark scholar|governor'?s school|governors school|summer research (program|academy)|selective (summer|research|stem)/ },
   { id: 'scioly', label: 'Science Olympiad', re: /sci(ence)? ?oly|science olympiad/ },
   { id: 'science-bowl', label: 'Science Bowl / Quiz Bowl', re: /science bowl|quiz ?bowl|scholars bowl/ },
@@ -66,17 +66,17 @@ export const SIGNALS: Signal[] = [
   { id: 'robotics', label: 'Robotics (FRC/FTC/VEX/FLL)', re: /robotic|\bfrc\b|\bftc\b|\bvex\b|\bfll\b|first lego/ },
   { id: 'cs-build', label: 'Coding / apps / hackathons', re: /hackathon|app challenge|\bapps?\b|software|coding|programm|machine learning|\bml\b|website/ },
   { id: 'hosa', label: 'HOSA', re: /\bhosa\b/ },
-  { id: 'deca-fbla', label: 'DECA / FBLA / business comps', re: /\bdeca\b|\bfbla\b|business/ },
+  { id: 'deca-fbla', label: 'DECA / FBLA / business comps', re: /\bdeca\b|\bfbla\b|business (professionals|olympiad|competition|case)|case competition/ },
   { id: 'debate', label: 'Debate / MUN / mock trial / speech', re: /debate|model un|\bmun\b|mock trial|speech/ },
-  { id: 'founder', label: 'Founded a club, nonprofit or org', re: /found(er|ed|ing)|co-?found|nonprofit|non-profit|501|started (a|my|an)/ },
-  { id: 'leadership', label: 'Leadership title (president/captain/lead…)', re: /president|captain|\bchair|director|\bhead\b|\blead(er)?\b|editor|\bvp\b/ },
-  { id: 'clinical', label: 'Hospital / clinical / shadowing', re: /hospital|clinic|shadow|\bemt\b|\bcna\b|nursing home|medical/ },
+  { id: 'founder', label: 'Founded or started something', re: /\b(co-?)?found(er|ers|ed|ing)\b(?! member)|started (a|my|an)\b/ },
+  { id: 'leadership', label: 'Leadership title (president/captain/lead…)', re: /presidents?\b|captain|\bchair|directors?\b|\bhead\b|\blead(er)?\b|editors?\b|\bvp\b/ },
+  { id: 'clinical', label: 'Hospital / clinical / shadowing', re: /hospital|clinic|shadow|\bemt\b|\bcna\b|nursing home|\bmedical/ },
   { id: 'tutoring', label: 'Tutoring / teaching / mentoring', re: /tutor|teach|mentor|instructor|coach/ },
   { id: 'volunteering', label: 'Volunteering / community service', re: /volunteer|community service|service club|key club|red cross/ },
   { id: 'music', label: 'Music', re: /orchestra|\bband\b|piano|violin|cello|viola|choir|music|guitar|trumpet|flute|saxophone|clarinet/ },
   { id: 'sport', label: 'Sport', re: /varsity|\btrack\b|cross country|\bxc\b|swim|soccer|tennis|basketball|football|volleyball|rowing|wrestling|golf|lacrosse|fencing|karate|taekwondo/ },
   { id: 'job', label: 'Paid job / family responsibilities', re: /\bjob\b|\bpaid\b|cashier|barista|employee|restaurant|retail|family responsib|crew member|fast food/ },
-  { id: 'national-award', label: 'National/international-level award (keyword)', re: /national (winner|finalist|medal|champion|qualifier|award|semifinalist)|international|world|nationals|usamo|isef (grand|finalist|first)|top \d+ (nation|in the (us|country))|gold medal/ },
+  { id: 'national-award', label: 'National/international-level award (keyword)', re: /national(ly)? (winner|finalist|medal|champion|qualifi|award|semi-?finalist|merit)|international(ly)? (winner|finalist|medal|champion|qualifi|award|semi-?finalist)|worlds?\b.{0,20}(qualif|champion|finalist|place)|\bnationals\b|usamo|isef (grand|finalist|first)|top \d+ (nation|in the (us|country))/ },
 ];
 
 const textOf = (p: CorpusProfile) => `${p.extracurriculars.join(' | ')} || ${p.awards.join(' | ')}`.toLowerCase();

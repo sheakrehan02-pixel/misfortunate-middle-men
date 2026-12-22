@@ -119,7 +119,7 @@ export function Strategist() {
             <p className="letter__from">From the Correspondent</p>
             <p>
               Dear {first}, I’ve read every room of the house: your extracurriculars, competitions and accomplishments, and your friend’s. I also know the
-              patterns across a few hundred anonymous STEM profiles. Ask me for ideas, an honest rating, or who’s ahead.
+              patterns across about 2,400 anonymous STEM profiles. Ask me for ideas, an honest rating, or who’s ahead.
             </p>
             <p className="letter__small">I won’t make up statistics or deadlines, and I don’t predict admissions.</p>
           </div>

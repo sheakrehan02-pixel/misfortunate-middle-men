@@ -37,7 +37,7 @@ export function Workshop() {
         </button>
       </div>
 
-      {editing && <ActivityForm value={editing} onCancel={() => setEditing(null)} onSave={async (v) => (await save('activities', v), setEditing(null))} />}
+      {editing && <ActivityForm value={editing} onCancel={() => setEditing(null)} onSave={async (v) => { if (await save('activities', v)) setEditing(null); }} />}
 
       {rows.length === 0 && !editing && <Empty>No extracurriculars on the bench yet. Add one: research, volunteering, an internship, a club or a project.</Empty>}
 

@@ -9,6 +9,7 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Accomplishment, Activity, ChatMessage, Competition, HouseData, Person } from '../../shared/types';
+import { orderChat, type StoredMessage } from '../../shared/chat';
 import { DEMO_DATA, DEMO_REHAN } from './demo';
 
 const URL_ = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -55,8 +56,9 @@ export interface HouseApi {
   signOut: () => Promise<void>;
   /** Demo only: whose shoes you are standing in. */
   setDemoMe: (id: string) => void;
-  saveProfile: (p: Partial<Person>) => Promise<void>;
-  save: <T extends Table>(table: T, row: Partial<RowOf<T>> & { id?: string }) => Promise<void>;
+  /** Both return false when nothing was saved, so a form can stay open. */
+  saveProfile: (p: Partial<Person>) => Promise<boolean>;
+  save: <T extends Table>(table: T, row: Partial<RowOf<T>> & { id?: string }) => Promise<boolean>;
   remove: (table: Table, id: string) => Promise<void>;
   loadChat: () => Promise<ChatMessage[]>;
   appendChat: (messages: ChatMessage[], mode: string) => Promise<void>;
@@ -91,7 +93,12 @@ export function HouseProvider({ children }: { children: ReactNode }) {
       supabase.from('accomplishments').select('*').order('date', { ascending: false }),
     ]);
     const firstError = [people, activities, competitions, accomplishments].find((r) => r.error)?.error;
-    if (firstError) setError(firstError.message);
+    // Keep what is on screen: a failed refresh should not look like an empty house.
+    if (firstError) {
+      setError(firstError.message);
+      return;
+    }
+    setError(null);
     setData(
       normalise({
         people: (people.data ?? []) as Person[],
@@ -165,20 +172,24 @@ export function HouseProvider({ children }: { children: ReactNode }) {
       },
 
       async saveProfile(patch) {
-        if (!meId) return;
+        if (!meId) return false;
         if (mode === 'demo') {
           setDemo((d) => ({ ...d, people: d.people.map((p) => (p.id === meId ? { ...p, ...patch } : p)) }));
-          return;
+          return true;
         }
         const existing = data.people.find((p) => p.id === meId);
         const row = { ...(existing ?? { display_name: '', grade: null, school: '', intended_major: '', interests: '', goals: '' }), ...patch, id: meId, updated_at: new Date().toISOString() };
         const { error: e } = await supabase!.from('profiles').upsert(row);
-        if (e) setError(e.message);
+        if (e) {
+          setError(`Not saved: ${e.message}`);
+          return false;
+        }
         await reload();
+        return true;
       },
 
       async save(table, row) {
-        if (!meId) return;
+        if (!meId) return false;
         if (mode === 'demo') {
           setDemo((d) => {
             const list = d[table] as { id: string; owner: string }[];
@@ -188,14 +199,18 @@ export function HouseProvider({ children }: { children: ReactNode }) {
               : [...list, { ...row, id: row.id ?? crypto.randomUUID(), owner: meId }];
             return { ...d, [table]: next };
           });
-          return;
+          return true;
         }
         const payload: Record<string, unknown> = { ...row, updated_at: new Date().toISOString() };
         delete payload.owner;
         const query = row.id ? supabase!.from(table).update(payload).eq('id', row.id) : supabase!.from(table).insert(payload);
         const { error: e } = await query;
-        if (e) setError(e.message);
+        if (e) {
+          setError(`Not saved: ${e.message}`);
+          return false;
+        }
         await reload();
+        return true;
       },
 
       async remove(table, id) {
@@ -204,15 +219,20 @@ export function HouseProvider({ children }: { children: ReactNode }) {
           return;
         }
         const { error: e } = await supabase!.from(table).delete().eq('id', id);
-        if (e) setError(e.message);
+        if (e) {
+          setError(`Not deleted: ${e.message}`);
+          return;
+        }
         await reload();
       },
 
       async loadChat() {
         if (!meId) return [];
         if (mode === 'demo') return local.get<ChatMessage[]>(chatKey(meId), []);
-        const { data: rows } = await supabase!.from('ai_messages').select('role, content').order('created_at').limit(200);
-        return (rows ?? []) as ChatMessage[];
+        const { data: rows } = await supabase!.from('ai_messages').select('role, content, created_at').order('created_at', { ascending: false }).limit(200);
+        // Newest 200, shown oldest first. A question and its answer saved before
+        // December 2026 share a timestamp, so put the question first.
+        return orderChat((rows ?? []) as StoredMessage[]);
       },
       async appendChat(messages, chatMode) {
         if (!meId) return;
@@ -220,7 +240,11 @@ export function HouseProvider({ children }: { children: ReactNode }) {
           local.set(chatKey(meId), [...local.get<ChatMessage[]>(chatKey(meId), []), ...messages].slice(-200));
           return;
         }
-        await supabase!.from('ai_messages').insert(messages.map((m) => ({ ...m, mode: chatMode })));
+        const now = Date.now();
+        const { error: e } = await supabase!
+          .from('ai_messages')
+          .insert(messages.map((m, i) => ({ ...m, mode: chatMode, created_at: new Date(now + i).toISOString() })));
+        if (e) setError(`This chat was not saved: ${e.message}`);
       },
       async clearChat() {
         if (!meId) return;
@@ -242,6 +266,12 @@ export function useHouse(): HouseApi {
   return value;
 }
 
+/** Today where you are, so an evening question does not count from tomorrow. */
+function localDate(): string {
+  const d = new Date();
+  return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())).toISOString().slice(0, 10);
+}
+
 /** Calls the Correspondent and streams its answer. */
 export async function askCorrespondent(
   api: HouseApi,
@@ -256,7 +286,7 @@ export async function askCorrespondent(
     method: 'POST',
     headers,
     signal,
-    body: JSON.stringify({ messages, mode, askerId: api.meId, house: api.mode === 'demo' ? api.data : undefined }),
+    body: JSON.stringify({ messages, mode, today: localDate(), askerId: api.meId, house: api.mode === 'demo' ? api.data : undefined }),
   });
   if (!res.ok || !res.body) {
     let msg = `The Correspondent couldn't answer (${res.status}).`;

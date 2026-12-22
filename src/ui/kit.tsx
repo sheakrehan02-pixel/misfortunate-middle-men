@@ -77,11 +77,19 @@ export function Empty({ children }: { children: ReactNode }) {
   return <p className="empty">{children}</p>;
 }
 
+/** Today where you are (YYYY-MM-DD). toISOString would give tomorrow on a Texas evening. */
+export function today(): string {
+  const d = new Date();
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+}
+
 export const fmtDate = (d: string | null) =>
   d ? new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
 
 export function daysUntil(d: string | null): number | null {
   if (!d) return null;
-  const ms = new Date(`${d}T12:00:00`).getTime() - Date.now();
-  return Math.ceil(ms / 86_400_000);
+  const [y, m, day] = d.split('-').map(Number);
+  const now = new Date();
+  // Compare calendar days, so tomorrow is 1 day away all day long.
+  return Math.round((Date.UTC(y, m - 1, day) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000);
 }

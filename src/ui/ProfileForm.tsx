@@ -21,8 +21,7 @@ export function ProfileSetup({ onDone }: { onDone?: () => void }) {
       className="editor"
       onSubmit={async (e) => {
         e.preventDefault();
-        await saveProfile(v);
-        onDone?.();
+        if (await saveProfile(v)) onDone?.();
       }}
     >
       <p className="editor__title">{me ? 'Your profile' : 'Before you come in: who are you?'}</p>

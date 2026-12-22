@@ -58,7 +58,7 @@ function Ours() {
 
       <Versus />
 
-      {editing && <CompetitionForm value={editing} onCancel={() => setEditing(null)} onSave={async (v) => (await save('competitions', v), setEditing(null))} />}
+      {editing && <CompetitionForm value={editing} onCancel={() => setEditing(null)} onSave={async (v) => { if (await save('competitions', v)) setEditing(null); }} />}
 
       <h3 className="section-label">Coming up</h3>
       {upcoming.length === 0 ? (
@@ -276,8 +276,7 @@ function ChartTable({ onTracked }: { onTracked: () => void }) {
                 type="button"
                 className="btn"
                 onClick={async () => {
-                  await save('competitions', { ...BLANK, name: c.name, category: c.category, catalog_id: c.id });
-                  onTracked();
+                  if (await save('competitions', { ...BLANK, name: c.name, category: c.category, catalog_id: c.id })) onTracked();
                 }}
               >
                 Track

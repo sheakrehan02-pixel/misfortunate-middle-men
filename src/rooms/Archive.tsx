@@ -6,16 +6,16 @@ import { useState } from 'react';
 import { pointsFor } from '../../shared/scoring';
 import { ACCOMPLISHMENT_KINDS, LEVELS, labelOf, type Accomplishment } from '../../shared/types';
 import { useHouse } from '../data/store';
-import { Empty, Field, filterWhose, fmtDate, Initial, Select, useWhose, WhoseSwitch } from '../ui/kit';
+import { Empty, Field, filterWhose, fmtDate, Initial, Select, today, useWhose, WhoseSwitch } from '../ui/kit';
 
-const BLANK: Omit<Accomplishment, 'id' | 'owner'> = {
+const blank = (): Omit<Accomplishment, 'id' | 'owner'> => ({
   title: '',
   kind: 'award',
   level: 'none',
-  date: new Date().toISOString().slice(0, 10),
+  date: today(),
   description: '',
   evidence_url: '',
-};
+});
 
 export function Archive() {
   const { data, meId, save, remove } = useHouse();
@@ -29,12 +29,12 @@ export function Archive() {
     <div className="room-ui">
       <div className="toolbar">
         <WhoseSwitch value={whose} onChange={setWhose} />
-        <button type="button" className="btn btn--ink" onClick={() => setEditing({ ...BLANK })}>
+        <button type="button" className="btn btn--ink" onClick={() => setEditing(blank())}>
           + File an accomplishment
         </button>
       </div>
 
-      {editing && <AccomplishmentForm value={editing} onCancel={() => setEditing(null)} onSave={async (v) => (await save('accomplishments', v), setEditing(null))} />}
+      {editing && <AccomplishmentForm value={editing} onCancel={() => setEditing(null)} onSave={async (v) => { if (await save('accomplishments', v)) setEditing(null); }} />}
 
       {rows.length === 0 && !editing && <Empty>The cellar is empty. File your first placement, award, publication or finished project.</Empty>}
 

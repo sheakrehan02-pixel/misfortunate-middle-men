@@ -83,10 +83,18 @@ async function loadHouse(admin: SupabaseClient): Promise<HouseData> {
   } as HouseData;
 }
 
+/** Accept the browser's date only when it is within a day of the server's. */
+export function usableDate(value: unknown, now = Date.now()): string | undefined {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+  return Math.abs(Date.parse(`${value}T12:00:00Z`) - now) <= 36 * 3_600_000 ? value : undefined;
+}
+
 interface Body {
   messages?: ChatMessage[];
   mode?: string;
   askerId?: string;
+  /** The asker's local date, YYYY-MM-DD. The server's clock is UTC. */
+  today?: string;
   /** Demo mode only: the browser's local data. */
   house?: HouseData;
 }
@@ -117,6 +125,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     .slice(-12)
     .map((m) => ({ role: m.role, content: m.content.slice(0, 6000) }));
   if (!messages.length || messages.at(-1)!.role !== 'user') return json(400, { error: 'Send at least one user message.' });
+  const today = usableDate(body.today);
   const mode: Mode = MODES.includes(body.mode as Mode) ? (body.mode as Mode) : 'chat';
 
   const list = engines(env);
@@ -157,7 +166,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
   try {
     const { engine, chunks } = await startStream(
       list,
-      (compact) => buildSystemPrompt(house, corpus, { mode, askerId, question, compact, programs }),
+      (compact) => buildSystemPrompt(house, corpus, { mode, askerId, question, compact, programs, today }),
       messages,
       controller.signal,
     );
